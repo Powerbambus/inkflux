@@ -1,0 +1,18 @@
+# Third-party licenses
+
+Dependencies added by hand and the licenses of their packages. Versions are the
+ones in `pubspec.lock`.
+
+| Package | Used by | License | Why |
+|---|---|---|---|
+| [archive](https://pub.dev/packages/archive) 4.5.2 | `onf_format` | MIT | ZIP container (approved in the milestone 1 task) |
+| [lints](https://pub.dev/packages/lints) 6.x | all packages (dev) | BSD-3-Clause | analysis rules |
+| [test](https://pub.dev/packages/test) 1.31.1 | `onf_format`, `inkflux_core` (dev) | BSD-3-Clause | unit tests |
+| [flutter_lints](https://pub.dev/packages/flutter_lints) 6.x | `app` (dev) | BSD-3-Clause | analysis rules |
+| [intl](https://pub.dev/packages/intl) 0.20.x | `app` | BSD-3-Clause | required by `flutter gen-l10n` |
+| flutter, flutter_localizations, flutter_test | `app` | BSD-3-Clause | Flutter SDK |
+
+Transitive dependencies are not listed here; see `pubspec.lock`.
+
+CI uses the GitHub Actions `actions/checkout` (MIT) and
+`subosito/flutter-action` (MIT).

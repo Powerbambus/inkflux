@@ -1,0 +1,10 @@
+name: inkflux_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+
+workspace:
+  - packages/onf_format
+  - packages/inkflux_core
+  - app

@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.6
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: SPDX headers
+        run: tool/check_spdx.sh
+
+      - name: Format
+        run: git ls-files '*.dart' | xargs dart format --output=none --set-exit-if-changed
+
+      - name: Analyze packages
+        run: dart analyze --fatal-infos packages
+
+      - name: Analyze app
+        run: flutter analyze --fatal-infos
+        working-directory: app
+
+      - name: Test onf_format
+        run: dart test
+        working-directory: packages/onf_format
+
+      - name: Test inkflux_core
+        run: dart test
+        working-directory: packages/inkflux_core
+
+      - name: Test app
+        run: flutter test
+        working-directory: app

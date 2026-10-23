@@ -1,0 +1,11 @@
+{
+  "@@locale": "en",
+  "appName": "InkFlux",
+  "@appName": {
+    "description": "The name of the application, shown in the title bar."
+  },
+  "openFile": "Open file",
+  "@openFile": {
+    "description": "Label of the button that opens a note file."
+  }
+}
