@@ -7,5 +7,222 @@
   "openFile": "Open file",
   "@openFile": {
     "description": "Label of the button that opens a note file."
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Button that closes a dialog without doing anything."
+  },
+  "openAnyway": "Open anyway",
+  "@openAnyway": {
+    "description": "Button that confirms opening a file with a newer format version."
+  },
+  "close": "Close",
+  "@close": {
+    "description": "Button that closes a message."
+  },
+  "newerVersionTitle": "Newer file version",
+  "@newerVersionTitle": {
+    "description": "Title of the dialog shown for a file with a higher major format version."
+  },
+  "newerVersionBody": "This file was created with ONF {fileVersion}, which is newer than the version this app supports ({supportedVersion}). Opening it may show content incorrectly or lose data. Open it anyway?",
+  "@newerVersionBody": {
+    "description": "Body of the dialog shown for a file with a higher major format version.",
+    "placeholders": {
+      "fileVersion": {
+        "type": "String"
+      },
+      "supportedVersion": {
+        "type": "String"
+      }
+    }
+  },
+  "openFailedTitle": "The file could not be opened",
+  "@openFailedTitle": {
+    "description": "Title of the error dialog shown when a file is rejected."
+  },
+  "openFailedFormat": "The file is not a valid ONF file (spec section {section}): {message}",
+  "@openFailedFormat": {
+    "description": "Error text for a file-level format error.",
+    "placeholders": {
+      "section": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "openFailedIo": "The file could not be read: {message}",
+  "@openFailedIo": {
+    "description": "Error text when the file cannot be read from disk.",
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "pageCounter": "{current} / {total}",
+  "@pageCounter": {
+    "description": "Page counter of the viewer, for example 2 / 10.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "noticesTooltip": "Notices",
+  "@noticesTooltip": {
+    "description": "Tooltip of the button that opens the list of notices."
+  },
+  "noticesTitle": "Notices",
+  "@noticesTitle": {
+    "description": "Title of the notices screen."
+  },
+  "noNotices": "There are no notices for this file.",
+  "@noNotices": {
+    "description": "Shown on the notices screen when the list is empty."
+  },
+  "noticeFontSubstitution": "The font \"{requested}\" is not available. The system's {used} font is used instead.",
+  "@noticeFontSubstitution": {
+    "description": "Notice: a requested font family is replaced by a generic one.",
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      },
+      "used": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeMissingAsset": "The embedded file {hash} is missing from the archive.",
+  "@noticeMissingAsset": {
+    "description": "Notice: a referenced asset file is missing.",
+    "placeholders": {
+      "hash": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeUnsupportedAsset": "The embedded file {hash} has the unsupported format \".{extension}\" and is shown as a placeholder.",
+  "@noticeUnsupportedAsset": {
+    "description": "Notice: an asset has a format the app cannot show.",
+    "placeholders": {
+      "hash": {
+        "type": "String"
+      },
+      "extension": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeCorruptAsset": "The embedded file {hash} is damaged: {reason}.",
+  "@noticeCorruptAsset": {
+    "description": "Notice: an asset is corrupt.",
+    "placeholders": {
+      "hash": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "corruptHashMismatch": "its content does not match its name",
+  "@corruptHashMismatch": {
+    "description": "Reason: the SHA-256 of the file does not match its name."
+  },
+  "corruptWrongMagic": "its content does not match its file extension",
+  "@corruptWrongMagic": {
+    "description": "Reason: the leading bytes do not match the extension."
+  },
+  "corruptMalformedHeader": "its header is damaged",
+  "@corruptMalformedHeader": {
+    "description": "Reason: the image header cannot be read."
+  },
+  "corruptTooLarge": "the image has more than 100 million pixels",
+  "@corruptTooLarge": {
+    "description": "Reason: the decoded size limit is exceeded."
+  },
+  "corruptCropOutside": "the crop region lies outside the image",
+  "@corruptCropOutside": {
+    "description": "Reason: the crop region does not lie inside the image."
+  },
+  "corruptEncryptedPdf": "the PDF is encrypted",
+  "@corruptEncryptedPdf": {
+    "description": "Reason: an encrypted PDF is embedded."
+  },
+  "corruptUndecodable": "the image could not be decoded",
+  "@corruptUndecodable": {
+    "description": "Reason: the platform decoder rejected the image."
+  },
+  "noticeMajorVersion": "This file was created with ONF {fileVersion}, a newer version than this app supports. It was opened after your confirmation and may be shown incorrectly.",
+  "@noticeMajorVersion": {
+    "description": "Notice: the user opened a file with a higher major version.",
+    "placeholders": {
+      "fileVersion": {
+        "type": "String"
+      }
+    }
+  },
+  "noticeFormatWarning": "Spec section {section}: {message}",
+  "@noticeFormatWarning": {
+    "description": "Notice: a recoverable condition found while reading the file.",
+    "placeholders": {
+      "section": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "noticePage": "Page {number}",
+  "@noticePage": {
+    "description": "Prefix of a notice that belongs to one page.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "unreadablePageTitle": "Page {number} cannot be read",
+  "@unreadablePageTitle": {
+    "description": "Title drawn on the placeholder of an unreadable page.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "unreadablePageDetail": "Spec section {section}: {reason}",
+  "@unreadablePageDetail": {
+    "description": "Reason drawn on the placeholder of an unreadable page.",
+    "placeholders": {
+      "section": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "placeholderMissingAsset": "Missing file",
+  "@placeholderMissingAsset": {
+    "description": "Label on the placeholder of a missing asset."
+  },
+  "placeholderUnsupportedAsset": "Unsupported format",
+  "@placeholderUnsupportedAsset": {
+    "description": "Label on the placeholder of an asset with an unsupported format."
+  },
+  "placeholderCorruptAsset": "Damaged file",
+  "@placeholderCorruptAsset": {
+    "description": "Label on the placeholder of a damaged asset."
+  },
+  "placeholderPdfNotSupported": "PDF pages are not supported yet",
+  "@placeholderPdfNotSupported": {
+    "description": "Marker on the place of a PDF page."
   }
 }

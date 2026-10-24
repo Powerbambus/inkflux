@@ -9,7 +9,12 @@ export 'src/issues.dart'
     show OnfFormatException, OnfIssue, OnfScope, OnfSeverity;
 export 'src/model.dart';
 export 'src/reader.dart'
-    show OnfReadOptions, OnfReadResult, OnfVersionMismatch, readOnf;
+    show
+        OnfPageSlot,
+        OnfReadOptions,
+        OnfReadResult,
+        OnfVersionMismatch,
+        readOnf;
 export 'src/sha256.dart' show sha256Hex;
 export 'src/strokes_codec.dart' show decodeStrokes, encodeStrokes;
 export 'src/varint.dart';

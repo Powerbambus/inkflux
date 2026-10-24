@@ -4,3 +4,10 @@
 library;
 
 export 'src/document.dart';
+export 'src/elements.dart';
+export 'src/image_probe.dart'
+    show ImageSize, ProbeFailure, ProbeResult, probeImage;
+export 'src/loader.dart';
+export 'src/mapping.dart' show mapDocument, maxImagePixels;
+export 'src/notices.dart';
+export 'src/page.dart';

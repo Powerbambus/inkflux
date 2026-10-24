@@ -182,6 +182,157 @@ reader does not otherwise interpret.
   the common header (16 bytes) is intact.
 - Suggested fix: say so explicitly.
 
+### F17. Pencil compositing and the path between samples (Sections 7.7, 7.7.4)
+
+Section 7.7 lets a reader draw straight or smoothed paths and requires one
+composite per stroke for tools with a fixed opacity. The pencil has a varying
+opacity and is outside that rule, but nothing says how its overlapping parts
+combine: a pencil stroke that crosses itself, or segments of different
+opacity that meet at a joint, can be composited once or several times.
+
+- Chosen: straight segments; opacity per segment from the mean pressure of
+  its two samples, rounded to 1/32; segments of equal opacity form one path
+  (composited once), runs meet with butt ends.
+- Suggested fix: say whether overlaps are composited once per stroke or per
+  segment, and whether opacity is per sample or per segment.
+
+### F18. NO_PRESSURE with the fountain pen (Sections 7.5.4, 7.7.3)
+
+Section 7.5.4 says a stroke with `NO_PRESSURE` SHOULD be drawn "at a fixed
+width determined by `base_width`". For a fountain pen the width also depends
+on the taper (Section 7.7.3.1), which is independent of pressure.
+
+- Chosen: pressure counts as 255 (width `base_width`), and the taper still
+  applies.
+- Suggested fix: state whether the taper applies to a stroke without
+  pressure.
+
+### F19. Highlighter blending against an undefined backdrop (Sections 6.3.2, 7.7.5)
+
+The highlighter multiplies with everything beneath it, the page background
+included. A background `color` with an alpha below `FF` is composited over a
+backdrop that the spec leaves to the host, so the result of the multiply is
+not defined for such pages. The spec also does not say whether the alpha of
+the highlighter colour is applied before or after the multiply.
+
+- Chosen: a white backdrop; the colour is multiplied with its alpha as
+  source opacity (the W3C compositing formula with a source alpha).
+- Suggested fix: define the backdrop for the multiply (for example white),
+  or state that multiply is evaluated against the composited result.
+
+### F20. Text metrics: position in the line box and size units (Sections 8.4.3, 8.6.1)
+
+Section 8.6.1 fixes the line height at 120% of the largest font size but not
+where the glyphs sit in it (how the extra 20% is split above and below), so
+two readers put the same text at different heights. Section 8.4.3 converts
+coord units to points, which are a device-dependent unit on screens. Whether
+`bold` may be synthesised for a family without a bold face is not stated.
+
+- Chosen: the extra leading is split evenly; the font size in coord units is
+  used directly in page coordinates (the same physical size); bold is weight
+  700 of the resolved family and the engine decides about synthesis.
+- Suggested fix: define the baseline position inside the line box and say
+  that the conversion to points is only for explanation.
+
+### F21. Font substitution cannot be observed on every platform (Section 8.4.2)
+
+The reader MUST signal a substitution, including a platform alias that maps
+the requested family to another one. A toolkit often hides which family was
+chosen: Flutter text layout reports nothing about it. An alias such as
+Helvetica to Nimbus Sans cannot be told from the font itself.
+
+- Chosen: a family counts as available if text set in it measures differently
+  from text set in a family that cannot exist. A family that falls back to
+  the platform default is reported; an alias to a font of different metrics is
+  not seen, and a font with the metrics of the default is reported although
+  it is the requested one. The notice names the generic family as the used
+  font, not the concrete family.
+- Suggested fix: state the required event for toolkits that cannot name the
+  resolved family (for example "report the requested family and the generic
+  family").
+
+### F22. Image crop sampling and decoder orientation (Sections 9.2.3, 9.4.3, 9.4.5)
+
+The region and the scaling to the placement are defined, the resampling is
+not, so the edge pixels of a crop and the sharpness of a scaled image differ
+between readers. Readers that use a platform decoder cannot always switch off
+EXIF orientation, which Section 9.2.3 requires.
+
+- Chosen: the engine's medium-quality filter; orientation not verified.
+- Suggested fix: say that the filter is implementation-defined, and give a
+  reference image with an orientation tag as a test file.
+
+### F23. Which pattern lines at the edges are drawn (Section 6.3.2)
+
+"No line is drawn at a Y coordinate less than `top_margin`" and lines are
+drawn "across the full page" do not say whether a line at exactly
+`top_margin`, or at exactly the page width or height, is drawn. It is also
+open how a pattern denser than a physical pixel is handled.
+
+- Chosen: lines and dots at `top_margin` and at the page edges are drawn; a
+  pattern with a spacing below one physical pixel is skipped.
+- Suggested fix: use "at least" and "at most" wording, and state the
+  minimum.
+
+### F24. Size of the placeholder of an unreadable page (Section 12.3.1)
+
+A page-level error requires a placeholder "in place of the page", but when
+`meta.json` is unreadable the page size is not known.
+
+- Chosen: A4 portrait.
+- Suggested fix: name a size for the placeholder.
+
+### F25. Precedence of asset events (Sections 9.2.2, 9.2.3, 9.3.2)
+
+One asset reference can be of an unsupported format, missing and corrupt at
+the same time (for example `.gif` with a wrong hash and no file). The spec
+signals each event separately and does not say which one the reader reports,
+or whether the hash of a file with an unsupported extension is checked.
+
+- Chosen: the first of: unsupported extension, missing file, hash mismatch,
+  wrong magic number, damaged header, size limit, crop outside the image.
+- Suggested fix: state the order, or say that one event is enough.
+
+### F26. Detecting an encrypted PDF (Section 9.2.3)
+
+"A PDF that is encrypted MUST NOT be embedded; a reader that finds one treats
+the asset as corrupt" without saying how to detect it without a full PDF
+parser, which a reader that cannot render PDF does not have.
+
+- Chosen: a `/Encrypt` entry anywhere in the file (can also match text inside
+  a stream).
+- Suggested fix: name the test, for example the `/Encrypt` key of the trailer
+  dictionary.
+
+### F27. Clipping to the page versus to the text box (Sections 6.5, 8.6.5)
+
+Content outside the page SHOULD be clipped; text MUST be clipped to its box.
+A text box that extends beyond the page has two clip rules.
+
+- Chosen: everything is clipped to the page, text also to its box.
+- Suggested fix: say that the page clip applies to all objects.
+
+### F28. Line breaking at the box width (Section 8.6.3)
+
+The Unicode line breaking rules are required, but trailing spaces and where a
+break falls when a word is exactly as wide as the box are not stated.
+Toolkits differ in whether trailing spaces count towards the width. The
+engine's paragraph layout is used, which implements UAX #14 and breaks an
+overlong word; the rule "between grapheme clusters" is not verified for every
+script.
+
+- Suggested fix: say that trailing white space does not count towards the
+  line width, and give a test with an overlong word.
+
+### F29. The default highlighter alpha is a writer rule (Section 7.7.5)
+
+The `0x66` in Section 7.7.5 is a recommendation for writers; a reader always
+uses the stored alpha. This is consistent, but easy to misread as a default
+that a reader applies.
+
+- Chosen: the stored alpha is used.
+- Suggested fix: none needed; optionally mark the sentence as writer-only.
+
 ## Implementation notes (not spec findings)
 
 - ZIP64 reading is delegated to the `archive` package. Writing of ZIP64 (more
@@ -196,3 +347,14 @@ reader does not otherwise interpret.
   are not done yet.
 - The code assumes 64-bit integers (Dart VM); it is not meant for the web
   (JavaScript) target.
+- Tool type `4` ink (ONF 0.3.x line eraser) is dropped by the format reader
+  (Section 7.4.2 says skip it), and unknown JSON keys and chunk types are
+  dropped too. The document model of `inkflux_core` keeps everything the
+  format reader returns, but a later writer cannot restore what the reader
+  already dropped; that needs the format layer to keep unknown data.
+- The viewer draws circles and ellipses as cubic curves. On the Impeller
+  OpenGL ES backend on Linux, `drawCircle`, `drawOval`, an oval path and
+  conic arcs were drawn as filled boxes at the zoom of the viewer; this is a
+  renderer problem, not a spec finding.
+- The viewer decodes images with the engine's decoder after checking the
+  header size (Section 9.2.3), so the limit is applied before decoding.

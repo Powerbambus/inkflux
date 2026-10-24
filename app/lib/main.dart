@@ -3,15 +3,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'file_opening.dart';
 import 'l10n/app_localizations.dart';
 import 'home_screen.dart';
 
-void main() {
-  runApp(const InkFluxApp());
+void main(List<String> args) {
+  // A file passed on the command line is opened at start.
+  runApp(InkFluxApp(initialFile: args.isEmpty ? null : args.first));
 }
 
 class InkFluxApp extends StatelessWidget {
-  const InkFluxApp({super.key, this.locale});
+  const InkFluxApp({
+    super.key,
+    this.locale,
+    this.initialFile,
+    this.reader = readFileFromDisk,
+    this.picker = pickFileWithDialog,
+  });
+
+  /// A file to open at start.
+  final String? initialFile;
+
+  /// Reads file bytes; replaced in tests.
+  final FileReader reader;
+
+  /// Shows the file dialog; replaced in tests.
+  final FilePicker picker;
 
   /// Overrides the system language; used by tests.
   final Locale? locale;
@@ -32,7 +49,11 @@ class InkFluxApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
       ),
-      home: const HomeScreen(),
+      home: HomeScreen(
+        initialFile: initialFile,
+        reader: reader,
+        picker: picker,
+      ),
     );
   }
 }

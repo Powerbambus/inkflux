@@ -50,13 +50,42 @@ class OnfReadOptions {
   final bool verifyAssetHashes;
 }
 
+/// One page position of the manifest, readable or not (Section 12.3.1).
+///
+/// Exactly one of [page] and [error] is set. For an unreadable page the raw
+/// bytes of its two parts are kept, so that a writer can put them back
+/// unchanged.
+class OnfPageSlot {
+  const OnfPageSlot({
+    required this.id,
+    this.page,
+    this.error,
+    this.rawMeta,
+    this.rawStrokes,
+  });
+
+  /// Page directory name, for example `p00001`.
+  final String id;
+  final OnfPage? page;
+  final OnfIssue? error;
+  final Uint8List? rawMeta;
+  final Uint8List? rawStrokes;
+}
+
 /// Outcome of [readOnf]. A file-level error is thrown instead.
 class OnfReadResult {
-  OnfReadResult(this.document, List<OnfIssue> issues)
-    : issues = List.unmodifiable(issues);
+  OnfReadResult(
+    this.document,
+    List<OnfIssue> issues, [
+    List<OnfPageSlot> slots = const [],
+  ]) : issues = List.unmodifiable(issues),
+       slots = List.unmodifiable(slots);
 
   /// Readable pages only; pages with a page-level error are left out.
   final OnfDocument document;
+
+  /// All pages of the manifest in display order, including unreadable ones.
+  final List<OnfPageSlot> slots;
   final List<OnfIssue> issues;
 
   List<OnfIssue> get errors => issues.where((i) => i.isError).toList();
@@ -117,6 +146,7 @@ OnfReadResult readOnf(
   }
 
   final pages = <OnfPage>[];
+  final slots = <OnfPageSlot>[];
   final assetPaths = <String>{};
   for (final entry in manifest.pages) {
     final id = entry.id;
@@ -132,17 +162,29 @@ OnfReadResult readOnf(
     try {
       final page = _readPage(container, id, warn);
       pages.add(page);
+      slots.add(OnfPageSlot(id: id, page: page));
       for (final a in page.assets) {
         assetPaths.add(a.assetPath);
       }
     } on PageFormatException catch (e) {
-      issues.add(
-        OnfIssue(
-          severity: OnfSeverity.error,
-          section: e.section,
-          message: e.message,
-          scope: OnfScope.page,
-          pageId: id,
+      final issue = OnfIssue(
+        severity: OnfSeverity.error,
+        section: e.section,
+        message: e.message,
+        scope: OnfScope.page,
+        pageId: id,
+      );
+      issues.add(issue);
+      final meta = 'pages/$id/meta.json';
+      final strokes = 'pages/$id/strokes.bin';
+      slots.add(
+        OnfPageSlot(
+          id: id,
+          error: issue,
+          rawMeta: container.hasFile(meta) ? container.read(meta) : null,
+          rawStrokes: container.hasFile(strokes)
+              ? container.read(strokes)
+              : null,
         ),
       );
     }
@@ -182,6 +224,7 @@ OnfReadResult readOnf(
       thumbnail: thumbnail,
     ),
     issues,
+    slots,
   );
 }
 

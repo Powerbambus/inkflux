@@ -29,7 +29,36 @@ void main() {
   });
 
   for (final file in files) {
-    test('${file.uri.pathSegments.last}: reads, validates, round-trips', () {
+    final name = file.uri.pathSegments.last;
+    if (name.contains('-faulty-')) {
+      // Deliberately damaged: must still open, with issues, never crash.
+      test('$name: opens with issues', () {
+        final result = readOnf(file.readAsBytesSync());
+        expect(result.issues, isNotEmpty);
+        if (name.contains('pages')) {
+          expect(result.hasPageErrors, isTrue);
+          expect(
+            result.slots.length,
+            greaterThan(result.document.pages.length),
+          );
+        }
+      });
+      continue;
+    }
+    if (name.contains('-newer-major')) {
+      test('$name: needs confirmation, then opens', () {
+        final bytes = file.readAsBytesSync();
+        expect(() => readOnf(bytes), throwsA(isA<OnfVersionMismatch>()));
+        final result = readOnf(
+          bytes,
+          options: const OnfReadOptions(confirmedNewerMajor: true),
+        );
+        expect(result.errors, isEmpty);
+        expect(result.document.pages, hasLength(1));
+      });
+      continue;
+    }
+    test('$name: reads, validates, round-trips', () {
       final bytes = file.readAsBytesSync();
       final first = readOnf(bytes);
       expect(first.errors, isEmpty, reason: first.errors.join('\n'));
