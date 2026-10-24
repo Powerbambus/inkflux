@@ -7,7 +7,7 @@ ones in `pubspec.lock`.
 |---|---|---|---|
 | [archive](https://pub.dev/packages/archive) 4.5.2 | `onf_format` | MIT | ZIP container (approved in the milestone 1 task) |
 | [lints](https://pub.dev/packages/lints) 6.x | all packages (dev) | BSD-3-Clause | analysis rules |
-| [test](https://pub.dev/packages/test) 1.31.1 | `onf_format`, `inkflux_core` (dev) | BSD-3-Clause | unit tests |
+| [test](https://pub.dev/packages/test) 1.31.1 | `onf_format`, `inkflux_core` (dev), `inkflux_storage` | BSD-3-Clause | unit tests; in `inkflux_storage` also the shared contract suite (`lib/testing.dart`) |
 | [flutter_lints](https://pub.dev/packages/flutter_lints) 6.x | `app` (dev) | BSD-3-Clause | analysis rules |
 | [intl](https://pub.dev/packages/intl) 0.20.x | `app` | BSD-3-Clause | required by `flutter gen-l10n` |
 | [file_selector](https://pub.dev/packages/file_selector) 1.1.0 | `app` | BSD-3-Clause | system file dialog; its platform packages (`file_selector_android`, `_linux`, `_ios`, `_macos`, `_windows`, `_web`, `_platform_interface`) and `cross_file` have the same license (approved in the milestone 2 follow-up) |

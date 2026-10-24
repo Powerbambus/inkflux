@@ -40,6 +40,10 @@ jobs:
         run: dart test
         working-directory: packages/inkflux_core
 
+      - name: Test inkflux_storage
+        run: dart test
+        working-directory: packages/inkflux_storage
+
       - name: Test app
         run: flutter test
         working-directory: app

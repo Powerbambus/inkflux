@@ -1,0 +1,15 @@
+name: inkflux_storage
+version: 0.1.0
+description: Storage interface for InkFlux notes (bytes and paths only), an in-memory backend and a contract test suite.
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  # Only for lib/testing.dart, the contract suite that every backend runs.
+  test: ^1.25.0
+
+dev_dependencies:
+  lints: ^6.0.0
