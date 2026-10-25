@@ -130,6 +130,16 @@ extension AssetGeometry on AssetElement {
   );
 }
 
+/// Where a text box is.
+extension TextGeometry on TextElement {
+  InkBounds get bounds => InkBounds(
+    x.toDouble(),
+    y.toDouble(),
+    (x + width).toDouble(),
+    (y + height).toDouble(),
+  );
+}
+
 /// Moving and selecting ink.
 extension InkMove on Ink {
   /// A copy moved by ([dx], [dy]) coord units; everything else is kept.

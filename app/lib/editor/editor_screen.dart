@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,6 +15,7 @@ import '../l10n/app_localizations.dart';
 import '../render/font_resolver.dart';
 import '../render/image_store.dart';
 import '../render/render_strings.dart';
+import '../render/text_renderer.dart' show layoutText;
 import '../theme/ink_tokens.dart';
 import '../ui/dialogs.dart';
 import '../ui/errors.dart';
@@ -26,6 +28,7 @@ import 'editor_viewport.dart';
 import 'page_thumbnails.dart';
 import 'page_views.dart';
 import 'tile_cache.dart';
+import 'text_edit.dart';
 import 'tool_state.dart';
 import 'tool_store.dart';
 
@@ -78,11 +81,18 @@ class _EditorScreenState extends State<EditorScreen>
   bool _quickOpen = false;
   bool _conflictOpen = false;
 
+  /// The text box that is being edited, if any.
+  _TextEdit? _edit;
+  final Object _editGroup = Object();
+  InkColor? _lastTextColor;
+  int? _lastTextSize;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _session.addListener(_onSession);
+    _tools.addListener(_onTools);
     _structure = _editor.structure.listen((_) {
       if (mounted) setState(() {});
     });
@@ -142,6 +152,8 @@ class _EditorScreenState extends State<EditorScreen>
     _thumbnails?.dispose();
     _tiles?.dispose();
     _images?.dispose();
+    _tools.removeListener(_onTools);
+    _edit?.dispose();
     unawaited(_toolSaver?.dispose());
     _tools.dispose();
     _currentPage.dispose();
@@ -329,8 +341,15 @@ class _EditorScreenState extends State<EditorScreen>
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  void _undo() => _editor.undo();
-  void _redo() => _editor.redo();
+  void _undo() {
+    _finishEdit();
+    _editor.undo();
+  }
+
+  void _redo() {
+    _finishEdit();
+    _editor.redo();
+  }
 
   Future<void> _openPenSettings(EditorTool tool) =>
       showPenSettings(context, _tools, tool);
@@ -442,7 +461,332 @@ class _EditorScreenState extends State<EditorScreen>
     if (done == false) _tell(l10n.renameNeedsSave);
   }
 
-  Widget _toolBar({required bool wide}) {
+  // --- text ------------------------------------------------------------------
+
+  /// A new text box has the default style of the text tool.
+  TextElement _newText(int page, Rect box) {
+    final p = _editor.pages[page];
+    final size = _tools.widthOf(EditorTool.text) ?? 423;
+    final x = box.left.round().clamp(0, p.width - 1);
+    final y = box.top.round().clamp(0, p.height - 1);
+    return _editor.addText(
+      page,
+      x: x,
+      y: y,
+      width: box.width.round().clamp(1, p.width - x),
+      height: box.height.round().clamp(1, p.height - y),
+      font: FontRequest(_tools.textFamily.cssName, _tools.textFamily),
+      fontSize: size,
+      color: _tools.colorOf(EditorTool.text) ?? InkColor.black,
+      bold: _tools.textBold,
+      italic: _tools.textItalic,
+    );
+  }
+
+  /// A tap with the text tool: edit the text there, or start a new one.
+  void _onTextTap(int page, Offset at) {
+    _finishEdit();
+    final hit = _editor.textsAt(page, at.dx, at.dy);
+    if (hit.isNotEmpty) return _startEdit(page, hit.first);
+    final p = _editor.pages[page];
+    final size = _tools.widthOf(EditorTool.text) ?? 423;
+    // One line high and 6 cm wide, kept on the page.
+    final width = math.min(6000, p.width).toDouble();
+    final x = math.min(at.dx, p.width - width);
+    final height = (size * textLineHeight).ceilToDouble();
+    final y = math.min(at.dy, p.height - height);
+    _startEdit(
+      page,
+      null,
+      create: () => _newText(page, Rect.fromLTWH(x, y, width, height)),
+    );
+  }
+
+  /// A drag with the text tool: a new text box of that size.
+  void _onTextBox(int page, Rect box) {
+    _finishEdit();
+    _startEdit(page, null, create: () => _newText(page, box));
+  }
+
+  /// Starts editing [existing], or the text that [create] makes. All of the
+  /// edit is one step of the history, and nothing of it stays if the text
+  /// ends up empty and new.
+  void _startEdit(
+    int page,
+    TextElement? existing, {
+    TextElement Function()? create,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    if (!_editor.pages[page].isEditable) {
+      return _tell(l10n.imageCannotBeAdded);
+    }
+    _viewport.currentState?.clearSelection();
+    _editor.beginGroup('Edit text');
+    final element = existing ?? create!();
+    _tools.tool = EditorTool.text;
+    final edit = _TextEdit(
+      page: page,
+      element: element,
+      created: existing == null,
+      controller: SpanTextController(element: element),
+      focus: FocusNode(),
+    );
+    edit.controller.selection = TextSelection.collapsed(
+      offset: element.content.length,
+    );
+    edit.controller.addListener(() {
+      if (mounted && _edit == edit) setState(() {});
+    });
+    _lastTextColor = _tools.colorOf(EditorTool.text);
+    _lastTextSize = _tools.widthOf(EditorTool.text);
+    _tiles?.hideText(page, element.id);
+    setState(() => _edit = edit);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _edit == edit) edit.focus.requestFocus();
+    });
+  }
+
+  void _onTextChanged(String text) {
+    final edit = _edit;
+    if (edit == null) return;
+    edit.element = _editor.setTextContent(edit.page, edit.element, text);
+    edit.controller.element = edit.element;
+  }
+
+  /// The characters the style buttons act on: the selected range, or
+  /// everything if nothing is selected.
+  ({int start, int end})? _editRange() {
+    final edit = _edit!;
+    final sel = edit.controller.selection;
+    if (!sel.isValid || sel.isCollapsed) return null;
+    final text = edit.controller.text;
+    return (
+      start: codePointIndex(text, sel.start),
+      end: codePointIndex(text, sel.end),
+    );
+  }
+
+  void _applyTextStyle(TextStylePatch patch) {
+    final edit = _edit;
+    if (edit == null) return;
+    final range = _editRange();
+    final changed = range == null
+        ? styleAll(edit.element, patch)
+        : styleRange(edit.element, range.start, range.end, patch);
+    edit.element = _editor.changeTexts(edit.page, [
+      (edit.element, changed),
+    ], label: 'Edit text').single;
+    edit.controller.element = edit.element;
+    setState(() {});
+  }
+
+  bool _editHas(
+    bool Function(TextStyleOverride style, TextElement defaults) test,
+    bool Function(TextElement t) wholeDefault,
+  ) {
+    final edit = _edit!;
+    final range = _editRange();
+    if (range != null) {
+      return rangeAll(edit.element, range.start, range.end, test);
+    }
+    return wholeDefault(edit.element);
+  }
+
+  bool get _editBold => _editHas((s, d) => s.bold ?? d.bold, (t) {
+    return t.bold && !t.spans.any((s) => s.style.bold == false);
+  });
+
+  bool get _editItalic => _editHas((s, d) => s.italic ?? d.italic, (t) {
+    return t.italic && !t.spans.any((s) => s.style.italic == false);
+  });
+
+  bool get _editUnderline => _editHas(
+    (s, d) => s.underline == true,
+    (t) =>
+        t.length > 0 && rangeAll(t, 0, t.length, (s, d) => s.underline == true),
+  );
+
+  bool get _editStrike => _editHas(
+    (s, d) => s.strikethrough == true,
+    (t) =>
+        t.length > 0 &&
+        rangeAll(t, 0, t.length, (s, d) => s.strikethrough == true),
+  );
+
+  void _toggleBold() {
+    final on = !_editBold;
+    if (_editRange() == null) _tools.textBold = on;
+    _applyTextStyle(TextStylePatch(bold: on));
+  }
+
+  void _toggleItalic() {
+    final on = !_editItalic;
+    if (_editRange() == null) _tools.textItalic = on;
+    _applyTextStyle(TextStylePatch(italic: on));
+  }
+
+  void _toggleUnderline() =>
+      _applyTextStyle(TextStylePatch(underline: !_editUnderline));
+
+  void _toggleStrike() =>
+      _applyTextStyle(TextStylePatch(strikethrough: !_editStrike));
+
+  /// The font family of the selection, or of everything: sans serif, serif,
+  /// monospace in turn.
+  void _cycleFamily() {
+    final edit = _edit;
+    if (edit == null) return;
+    final range = _editRange();
+    final current = range == null
+        ? edit.element.font.generic
+        : (_overrideFontAt(edit.element, range.start) ?? edit.element.font)
+              .generic;
+    final next =
+        GenericFamily.values[(GenericFamily.values.indexOf(current) + 1) %
+            GenericFamily.values.length];
+    if (range == null) _tools.textFamily = next;
+    _applyTextStyle(TextStylePatch(font: FontRequest(next.cssName, next)));
+  }
+
+  FontRequest? _overrideFontAt(TextElement t, int index) {
+    for (final s in t.spans) {
+      if (s.start <= index && index < s.end) return s.style.font;
+    }
+    return null;
+  }
+
+  /// The colour or size of the toolbar changed: it applies to the text that
+  /// is being edited (the selection, or all of it).
+  void _onTools() {
+    final edit = _edit;
+    if (edit == null) return;
+    if (_tools.tool != EditorTool.text) {
+      _finishEdit();
+      return;
+    }
+    final color = _tools.colorOf(EditorTool.text);
+    final size = _tools.widthOf(EditorTool.text);
+    final patch = TextStylePatch(
+      color: color != _lastTextColor ? color : null,
+      fontSize: size != _lastTextSize ? size : null,
+    );
+    _lastTextColor = color;
+    _lastTextSize = size;
+    if (patch.color != null || patch.fontSize != null) {
+      // After this frame: the toolbar notifies while it is being built.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _edit == edit) _applyTextStyle(patch);
+      });
+    }
+  }
+
+  /// Ends the edit: an empty new text leaves nothing behind, an emptied old
+  /// one is deleted, and a text that is longer than its box makes the box
+  /// higher.
+  void _finishEdit({bool delete = false}) {
+    final edit = _edit;
+    if (edit == null) return;
+    _edit = null;
+    var element = edit.element;
+    final empty = element.content.trim().isEmpty;
+    if ((delete || empty) && edit.created) {
+      _editor.cancelGroup();
+    } else {
+      if (delete || empty) {
+        _editor.removeTexts(edit.page, [element]);
+      } else {
+        final page = _editor.pages[edit.page];
+        final paragraph = layoutText(element);
+        final needed = math.min(
+          paragraph.height.ceil(),
+          page.height - element.y,
+        );
+        paragraph.dispose();
+        if (needed > element.height) {
+          element = _editor.changeTexts(edit.page, [
+            (element, element.copyWith(height: needed)),
+          ], label: 'Edit text').single;
+        }
+      }
+      _editor.endGroup();
+    }
+    _tiles?.hideText(edit.page, null);
+    edit.dispose();
+    if (mounted) setState(() {});
+  }
+
+  /// The field and the bar of the text that is being edited.
+  Widget _editOverlay(AppLocalizations l10n) {
+    final edit = _edit;
+    final viewport = _viewport.currentState;
+    if (edit == null || viewport == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: viewport.viewChanges,
+      builder: (context, _) => Stack(
+        children: [
+          TextEditBox(
+            element: edit.element,
+            controller: edit.controller,
+            focusNode: edit.focus,
+            origin: viewport.pageToScreen(
+              edit.page,
+              Offset(edit.element.x.toDouble(), edit.element.y.toDouble()),
+            ),
+            scale: viewport.screenScale,
+            onChanged: _onTextChanged,
+            tapGroup: _editGroup,
+            onTapOutside: _finishEdit,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _textBar(AppLocalizations l10n) {
+    final edit = _edit;
+    if (edit == null) return const SizedBox.shrink();
+    String name(GenericFamily f) => switch (f) {
+      GenericFamily.sansSerif => l10n.fontSansSerif,
+      GenericFamily.serif => l10n.fontSerif,
+      GenericFamily.monospace => l10n.fontMonospace,
+    };
+    final range = _editRange();
+    final family = range == null
+        ? edit.element.font.generic
+        : (_overrideFontAt(edit.element, range.start) ?? edit.element.font)
+              .generic;
+    return TextEditBar(
+      tapGroup: _editGroup,
+      bold: _editBold,
+      italic: _editItalic,
+      underline: _editUnderline,
+      strikethrough: _editStrike,
+      family: family,
+      onBold: _toggleBold,
+      onItalic: _toggleItalic,
+      onUnderline: _toggleUnderline,
+      onStrikethrough: _toggleStrike,
+      onFamily: _cycleFamily,
+      onDelete: () => _finishEdit(delete: true),
+      onDone: _finishEdit,
+      labels: TextEditLabels(
+        bold: l10n.textBold,
+        italic: l10n.textItalic,
+        underline: l10n.textUnderline,
+        strikethrough: l10n.textStrikethrough,
+        family: (f) => l10n.textFontTooltip(name(f)),
+        delete: l10n.textDelete,
+        done: l10n.selectDone,
+      ),
+    );
+  }
+
+  Widget _toolBar({required bool wide}) => TapRegion(
+    groupId: _editGroup,
+    child: _toolBarContent(wide: wide),
+  );
+
+  Widget _toolBarContent({required bool wide}) {
     final t = context.ink;
     final buttons = ToolButtons(
       tools: _tools,
@@ -502,7 +846,10 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Colours and widths of the selected tool above the narrow toolbar, with
   /// a button for all settings.
-  Widget _quickStrip() {
+  Widget _quickStrip() =>
+      TapRegion(groupId: _editGroup, child: _quickStripContent());
+
+  Widget _quickStripContent() {
     final t = context.ink;
     final l10n = AppLocalizations.of(context);
     return Material(
@@ -584,6 +931,18 @@ class _EditorScreenState extends State<EditorScreen>
                       l10n.selectionCount(info.count),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
+                    if (info.text)
+                      button(
+                        'selection-edit',
+                        l10n.textEdit,
+                        InkIcons.text,
+                        () {
+                          final text = viewport?.selectedText;
+                          if (text != null) {
+                            _startEdit(viewport!.selectionPage, text);
+                          }
+                        },
+                      ),
                     if (info.image) ...[
                       button(
                         'selection-crop',
@@ -790,10 +1149,13 @@ class _EditorScreenState extends State<EditorScreen>
             shift: true,
           ): _redo,
           const SingleActivator(LogicalKeyboardKey.keyY, control: true): _redo,
-          const SingleActivator(LogicalKeyboardKey.delete): () =>
-              _viewport.currentState?.deleteSelection(),
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              _viewport.currentState?.clearSelection(),
+          const SingleActivator(LogicalKeyboardKey.delete): () {
+            if (_edit == null) _viewport.currentState?.deleteSelection();
+          },
+          const SingleActivator(LogicalKeyboardKey.escape): () {
+            if (_edit != null) return _finishEdit();
+            _viewport.currentState?.clearSelection();
+          },
         },
         child: Focus(
           autofocus: true,
@@ -951,13 +1313,21 @@ class _EditorScreenState extends State<EditorScreen>
                                 selectionInfo: _selectionInfo,
                                 onCurrentPage: (n) => _currentPage.value = n,
                                 onReadOnlyPage: _onReadOnlyPage,
+                                onTextTap: _onTextTap,
+                                onTextBox: _onTextBox,
                               ),
                             ),
+                            if (_edit != null)
+                              Positioned.fill(child: _editOverlay(l10n)),
                             Positioned(
                               left: 0,
                               right: 0,
                               top: 12,
-                              child: Center(child: _selectionBar(l10n)),
+                              child: Center(
+                                child: _edit != null
+                                    ? _textBar(l10n)
+                                    : _selectionBar(l10n),
+                              ),
                             ),
                             Positioned(
                               left: 0,
@@ -1129,5 +1499,31 @@ class _SaveChip extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// A text box that is being edited.
+class _TextEdit {
+  _TextEdit({
+    required this.page,
+    required this.element,
+    required this.created,
+    required this.controller,
+    required this.focus,
+  });
+
+  final int page;
+
+  /// The text object as it is now.
+  TextElement element;
+
+  /// The edit made this text: ending it without content leaves nothing.
+  final bool created;
+  final SpanTextController controller;
+  final FocusNode focus;
+
+  void dispose() {
+    controller.dispose();
+    focus.dispose();
   }
 }

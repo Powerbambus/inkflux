@@ -33,7 +33,9 @@ const _eraserRadiusPx = 10.0;
 /// Input rules (from the input spike, `docs/input-spike.md`):
 ///
 /// - A stylus and the mouse draw. A finger pans and zooms, unless
-///   [ToolState.fingerDraws] is set.
+///   [ToolState.fingerDraws] is set. With the select and the text tool a
+///   finger always works on the page (lasso, move, handles, text boxes); a
+///   second finger turns it into a pinch that moves and zooms the page.
 /// - The inverted end of a stylus, and a stylus with a side button pressed,
 ///   erase. The S Pen reports its one button as the primary stylus button
 ///   (spike, section 4); other pens use the secondary one.
@@ -53,6 +55,8 @@ class EditorViewport extends StatefulWidget {
     required this.onCurrentPage,
     required this.onReadOnlyPage,
     this.selectionInfo,
+    this.onTextTap,
+    this.onTextBox,
   });
 
   final NoteEditor editor;
@@ -70,6 +74,12 @@ class EditorViewport extends StatefulWidget {
   /// Told what is selected (the select tool).
   final ValueNotifier<SelectionInfo>? selectionInfo;
 
+  /// The text tool was tapped on page [pageIndex] at a place in coord units.
+  final void Function(int pageIndex, Offset at)? onTextTap;
+
+  /// The text tool dragged a box on page [pageIndex], in coord units.
+  final void Function(int pageIndex, Rect box)? onTextBox;
+
   @override
   State<EditorViewport> createState() => EditorViewportState();
 }
@@ -81,9 +91,14 @@ class SelectionInfo {
     this.image = false,
     this.cropping = false,
     this.cropped = false,
+    this.text = false,
   });
 
-  /// How many ink elements and images are selected.
+  /// Exactly one text box (and nothing else) is selected: it can be resized
+  /// and edited.
+  final bool text;
+
+  /// How many ink elements, images and text boxes are selected.
   final int count;
 
   /// Exactly one image (and nothing else) is selected: it can be resized,
@@ -102,10 +117,11 @@ class SelectionInfo {
       other.count == count &&
       other.image == image &&
       other.cropping == cropping &&
-      other.cropped == cropped;
+      other.cropped == cropped &&
+      other.text == text;
 
   @override
-  int get hashCode => Object.hash(count, image, cropping, cropped);
+  int get hashCode => Object.hash(count, image, cropping, cropped, text);
 }
 
 /// The eight handles of a selected image.
@@ -144,7 +160,11 @@ class _SelectionView {
     required this.cropping,
     required this.lassoPage,
     required this.lasso,
+    required this.textDrag,
   });
+
+  /// The lasso is the corner-to-corner drag of a new text box.
+  final bool textDrag;
 
   final int page;
   final InkBounds? bounds;
@@ -210,6 +230,8 @@ class EditorViewportState extends State<EditorViewport> {
 
   // The pointer that draws or erases.
   int? _penPointer;
+  PointerDeviceKind _penKind = PointerDeviceKind.stylus;
+  Offset _penLast = Offset.zero;
   _Live? _stroke;
   bool _erasing = false;
 
@@ -217,9 +239,11 @@ class EditorViewportState extends State<EditorViewport> {
   int _selectionPage = -1;
   List<Ink> _selection = const [];
   List<AssetElement> _selAssets = const [];
+  List<TextElement> _selTexts = const [];
+  var _textDrag = false;
   bool _cropping = false;
   _Handle? _handle;
-  AssetElement? _handleStart;
+  Object? _handleStart;
   List<Offset>? _lasso;
   int _lassoPage = -1;
   Offset _lassoStartScreen = Offset.zero;
@@ -256,7 +280,8 @@ class EditorViewportState extends State<EditorViewport> {
     }
   }
 
-  bool get _hasSelection => _selection.isNotEmpty || _selAssets.isNotEmpty;
+  bool get _hasSelection =>
+      _selection.isNotEmpty || _selAssets.isNotEmpty || _selTexts.isNotEmpty;
 
   /// An edit that the selection did not make (undo, a stroke): ink and
   /// images that are not on the page any more cannot stay selected.
@@ -275,14 +300,25 @@ class EditorViewportState extends State<EditorViewport> {
       for (final a in _selAssets)
         if (assets.contains(a)) a,
     ];
+    final texts = Set<TextElement>.identity()
+      ..addAll([for (final l in page.layers) ...l.texts]);
+    final stillTexts = [
+      for (final t in _selTexts)
+        if (texts.contains(t)) t,
+    ];
     if (stillInk.length != _selection.length ||
-        stillAssets.length != _selAssets.length) {
-      _setSelection(_selectionPage, stillInk, stillAssets);
+        stillAssets.length != _selAssets.length ||
+        stillTexts.length != _selTexts.length) {
+      _setSelection(_selectionPage, stillInk, stillAssets, stillTexts);
     }
   }
 
+  bool get _singleText =>
+      _selection.isEmpty && _selAssets.isEmpty && _selTexts.length == 1;
+
   bool get _singleImage =>
       _selection.isEmpty &&
+      _selTexts.isEmpty &&
       _selAssets.length == 1 &&
       _selAssets.first.kind == AssetKind.image &&
       _selAssets.first.status is AssetUsable;
@@ -291,11 +327,13 @@ class EditorViewportState extends State<EditorViewport> {
     int page,
     List<Ink> ink, [
     List<AssetElement> assets = const [],
+    List<TextElement> texts = const [],
   ]) {
-    final empty = ink.isEmpty && assets.isEmpty;
+    final empty = ink.isEmpty && assets.isEmpty && texts.isEmpty;
     _selectionPage = empty ? -1 : page;
     _selection = ink;
     _selAssets = assets;
+    _selTexts = texts;
     _publish();
     _live.bump();
   }
@@ -303,7 +341,8 @@ class EditorViewportState extends State<EditorViewport> {
   void _publish() {
     if (!_singleImage) _cropping = false;
     widget.selectionInfo?.value = SelectionInfo(
-      count: _selection.length + _selAssets.length,
+      count: _selection.length + _selAssets.length + _selTexts.length,
+      text: _singleText,
       image: _singleImage,
       cropping: _cropping,
       cropped: _singleImage && _selAssets.first.crop != null,
@@ -317,6 +356,16 @@ class EditorViewportState extends State<EditorViewport> {
   void selectAsset(int pageIndex, AssetElement asset) =>
       _setSelection(pageIndex, const [], [asset]);
 
+  /// Selects [text] of [pageIndex].
+  void selectText(int pageIndex, TextElement text) =>
+      _setSelection(pageIndex, const [], const [], [text]);
+
+  /// The single selected text box, if that is all that is selected.
+  TextElement? get selectedText => _singleText ? _selTexts.first : null;
+
+  /// The page of the selection.
+  int get selectionPage => _selectionPage;
+
   /// Deletes the selected ink and images as one step.
   void deleteSelection() {
     if (!_hasSelection) return;
@@ -326,6 +375,9 @@ class EditorViewportState extends State<EditorViewport> {
     }
     if (_selAssets.isNotEmpty) {
       widget.editor.removeAssets(_selectionPage, _selAssets);
+    }
+    if (_selTexts.isNotEmpty) {
+      widget.editor.removeTexts(_selectionPage, _selTexts);
     }
     widget.editor.endGroup();
     clearSelection();
@@ -396,6 +448,16 @@ class EditorViewportState extends State<EditorViewport> {
     );
   }
 
+  /// Changes whenever the view (zoom, scroll) changes.
+  Listenable get viewChanges => _view;
+
+  /// Screen pixels per coord unit at the current zoom.
+  double get screenScale => _view.value.zoom * logicalPxPerCoord;
+
+  /// Where the point [at] (coord units) of page [pageIndex] is on screen,
+  /// relative to the viewport.
+  Offset pageToScreen(int pageIndex, Offset at) => _toScreen(pageIndex, at);
+
   /// The center of the view on page [pageIndex] in coord units, kept on the
   /// page: where a new picture goes.
   Offset viewCenterOnPage(int pageIndex) {
@@ -415,6 +477,7 @@ class EditorViewportState extends State<EditorViewport> {
     _penPointer = null;
     _erasing = false;
     _lasso = null;
+    _textDrag = false;
     _moving = false;
     _handle = null;
     clearSelection();
@@ -572,9 +635,16 @@ class EditorViewportState extends State<EditorViewport> {
   bool _draws(PointerEvent e) => switch (e.kind) {
     PointerDeviceKind.stylus || PointerDeviceKind.invertedStylus => true,
     PointerDeviceKind.mouse => e.buttons & kPrimaryMouseButton != 0,
-    PointerDeviceKind.touch => widget.tools.fingerDraws,
+    PointerDeviceKind.touch => _fingerActs,
     _ => false,
   };
+
+  /// A single finger works on the page: always with the select and the text
+  /// tools (two fingers move and zoom), with the pens if the user chose it.
+  bool get _fingerActs =>
+      widget.tools.fingerDraws ||
+      widget.tools.tool == EditorTool.select ||
+      widget.tools.tool == EditorTool.text;
 
   bool _isEraser(PointerEvent e) =>
       widget.tools.tool == EditorTool.eraser ||
@@ -588,13 +658,40 @@ class EditorViewportState extends State<EditorViewport> {
       _panPointer = e.pointer;
       return;
     }
-    if (_draws(e)) {
-      if (_penPointer != null) return;
+    final fingerOffPage =
+        e.kind == PointerDeviceKind.touch &&
+        !widget.tools.fingerDraws &&
+        _pageAt(e.localPosition) < 0;
+    if (_draws(e) && !fingerOffPage) {
+      if (_penPointer != null) {
+        // A second finger turns what the first one did into a pinch.
+        if (_penKind == PointerDeviceKind.touch &&
+            e.kind == PointerDeviceKind.touch) {
+          _pinchInsteadOfPen(e);
+        }
+        return;
+      }
       _beginPen(e);
     } else if (e.kind == PointerDeviceKind.touch) {
       _touches[e.pointer] = e.localPosition;
       _restartTouchGesture();
     }
+  }
+
+  /// The finger that was drawing, selecting or moving stops, and with the
+  /// new one it moves and zooms the page.
+  void _pinchInsteadOfPen(PointerDownEvent second) {
+    final first = _penPointer!;
+    final last = _penLast;
+    if (_selecting) {
+      _endSelect(cancelled: true);
+    } else if (_erasing) {
+      widget.editor.endGroup();
+    }
+    _endPen();
+    _touches[first] = last;
+    _touches[second.pointer] = second.localPosition;
+    _restartTouchGesture();
   }
 
   void _beginPen(PointerDownEvent e) {
@@ -606,9 +703,18 @@ class EditorViewportState extends State<EditorViewport> {
       return;
     }
     _penPointer = e.pointer;
+    _penKind = e.kind;
+    _penLast = e.localPosition;
     // A finger that was panning stops when the pen goes down.
     _touches.clear();
-    if (widget.tools.tool == EditorTool.select && !_isEraser(e)) {
+    if (widget.tools.tool == EditorTool.text && !_isEraser(e)) {
+      _stroke = _Live(page, 0);
+      _lassoStartScreen = e.localPosition;
+      _lassoPage = page;
+      _lasso = [e.localPosition];
+      _textDrag = true;
+      _live.bump();
+    } else if (widget.tools.tool == EditorTool.select && !_isEraser(e)) {
       // `_stroke` only says that a pen is down; the lasso is its own state.
       _stroke = _Live(page, 0);
       _beginSelect(page, e.localPosition);
@@ -647,10 +753,13 @@ class EditorViewportState extends State<EditorViewport> {
 
   /// The handle of the selected image under [screen], if any.
   _Handle? _handleAt(int page, Offset screen) {
-    if (!_singleImage || page != _selectionPage) return null;
-    final b = _selAssets.first.bounds;
+    if (!(_singleImage || _singleText) || page != _selectionPage) return null;
+    final b = _singleText ? _selTexts.first.bounds : _selAssets.first.bounds;
     _Handle? best;
-    var bestDistance = 22.0;
+    // A handle sits on the edge of the box. Inside the box a touch must be
+    // right on it, or a thin box (one line of text) could not be moved.
+    final at = _toPage(page, screen);
+    var bestDistance = b.contains(at.dx, at.dy) ? 10.0 : 22.0;
     for (final h in _Handle.values) {
       final d = (_toScreen(page, _handlePoint(b, h)) - screen).distance;
       if (d < bestDistance) {
@@ -667,6 +776,9 @@ class EditorViewportState extends State<EditorViewport> {
     for (final a in _selAssets) {
       all = all == null ? a.bounds : all.union(a.bounds);
     }
+    for (final t in _selTexts) {
+      all = all == null ? t.bounds : all.union(t.bounds);
+    }
     return all;
   }
 
@@ -677,7 +789,7 @@ class EditorViewportState extends State<EditorViewport> {
     if (handle != null) {
       // A handle of the selected image resizes or crops it.
       _handle = handle;
-      _handleStart = _selAssets.first;
+      _handleStart = _singleText ? _selTexts.first : _selAssets.first;
       widget.editor.beginGroup(_cropping ? 'Crop' : 'Resize');
       _live.bump();
       return;
@@ -736,6 +848,14 @@ class EditorViewportState extends State<EditorViewport> {
             dy,
           );
         }
+        if (_selTexts.isNotEmpty) {
+          _selTexts = widget.editor.moveTexts(
+            _selectionPage,
+            _selTexts,
+            dx,
+            dy,
+          );
+        }
         _movedX = x;
         _movedY = y;
         _live.bump();
@@ -756,8 +876,37 @@ class EditorViewportState extends State<EditorViewport> {
   }
 
   void _dragHandle(_Handle handle, Offset at) {
-    final start = _handleStart!;
     final page = widget.editor.pages[_selectionPage];
+    if (_singleText) {
+      // A text box is stretched freely; the text wraps again.
+      final start = _handleStart! as TextElement;
+      final r = _resizeRect(
+        start.x,
+        start.y,
+        start.width,
+        start.height,
+        handle,
+        at,
+        page,
+        keepAspect: false,
+      );
+      final current = _selTexts.first;
+      if (r.x == current.x &&
+          r.y == current.y &&
+          r.width == current.width &&
+          r.height == current.height) {
+        return;
+      }
+      _selTexts = widget.editor.changeTexts(_selectionPage, [
+        (
+          current,
+          current.copyWith(x: r.x, y: r.y, width: r.width, height: r.height),
+        ),
+      ], label: 'Resize');
+      _live.bump();
+      return;
+    }
+    final start = _handleStart! as AssetElement;
     final changed = _cropping
         ? _cropped(start, handle, at, page)
         : _resized(start, handle, at, page);
@@ -786,16 +935,43 @@ class EditorViewportState extends State<EditorViewport> {
     Offset at,
     EditablePage page,
   ) {
+    final r = _resizeRect(
+      a.x,
+      a.y,
+      a.width,
+      a.height,
+      h,
+      at,
+      page,
+      keepAspect: h.sx != 0 && h.sy != 0,
+    );
+    return a.copyWith(x: r.x, y: r.y, width: r.width, height: r.height);
+  }
+
+  /// The box [x], [y], [w0], [h0] with the handle [h] pulled to [at]. With
+  /// [keepAspect] a corner scales the box keeping its proportions; without,
+  /// every handle moves only its own sides. The box stays on the page and
+  /// keeps at least 2 mm in each direction.
+  ({int x, int y, int width, int height}) _resizeRect(
+    int x0,
+    int y0,
+    int width0,
+    int height0,
+    _Handle h,
+    Offset at,
+    EditablePage page, {
+    required bool keepAspect,
+  }) {
     final sx = h.sx;
     final sy = h.sy;
-    final w0 = a.width.toDouble();
-    final h0 = a.height.toDouble();
+    final w0 = width0.toDouble();
+    final h0 = height0.toDouble();
     // The side or corner that stays where it is.
-    final ax = sx > 0 ? a.x.toDouble() : a.x + w0;
-    final ay = sy > 0 ? a.y.toDouble() : a.y + h0;
-    double w;
-    double hh;
-    if (sx != 0 && sy != 0) {
+    final ax = sx > 0 ? x0.toDouble() : x0 + w0;
+    final ay = sy > 0 ? y0.toDouble() : y0 + h0;
+    double w = w0;
+    double hh = h0;
+    if (sx != 0 && sy != 0 && keepAspect) {
       final fx = sx > 0 ? (at.dx - ax) / w0 : (ax - at.dx) / w0;
       final fy = sy > 0 ? (at.dy - ay) / h0 : (ay - at.dy) / h0;
       var f = (fx + fy) / 2;
@@ -809,29 +985,25 @@ class EditorViewportState extends State<EditorViewport> {
       );
       w = w0 * f;
       hh = h0 * f;
-    } else if (sx != 0) {
-      final room = sx > 0 ? page.width - ax : ax;
-      w = (sx > 0 ? at.dx - ax : ax - at.dx).clamp(
-        _minImageSize,
-        math.max(room, _minImageSize),
-      );
-      hh = h0;
     } else {
-      final room = sy > 0 ? page.height - ay : ay;
-      hh = (sy > 0 ? at.dy - ay : ay - at.dy).clamp(
-        _minImageSize,
-        math.max(room, _minImageSize),
-      );
-      w = w0;
+      if (sx != 0) {
+        final room = sx > 0 ? page.width - ax : ax;
+        w = (sx > 0 ? at.dx - ax : ax - at.dx).clamp(
+          _minImageSize,
+          math.max(room, _minImageSize),
+        );
+      }
+      if (sy != 0) {
+        final room = sy > 0 ? page.height - ay : ay;
+        hh = (sy > 0 ? at.dy - ay : ay - at.dy).clamp(
+          _minImageSize,
+          math.max(room, _minImageSize),
+        );
+      }
     }
-    final x = sx > 0 ? ax : (sx < 0 ? ax - w : a.x.toDouble());
-    final y = sy > 0 ? ay : (sy < 0 ? ay - hh : a.y.toDouble());
-    return a.copyWith(
-      x: x.round(),
-      y: y.round(),
-      width: w.round(),
-      height: hh.round(),
-    );
+    final x = sx > 0 ? ax : (sx < 0 ? ax - w : x0.toDouble());
+    final y = sy > 0 ? ay : (sy < 0 ? ay - hh : y0.toDouble());
+    return (x: x.round(), y: y.round(), width: w.round(), height: hh.round());
   }
 
   /// [a] with the handle pulled to [at], showing less (or more, up to the
@@ -917,9 +1089,40 @@ class EditorViewportState extends State<EditorViewport> {
     } else if (_lasso != null) {
       final lasso = _lasso!;
       _lasso = null;
-      if (!cancelled) _finishLasso(lasso);
+      if (_textDrag) {
+        _textDrag = false;
+        if (!cancelled) _finishTextDrag(lasso);
+      } else if (!cancelled) {
+        _finishLasso(lasso);
+      }
     }
     _live.bump();
+  }
+
+  /// A tap with the text tool asks for a text at that place; a drag asks for
+  /// a text box of that size.
+  void _finishTextDrag(List<Offset> drag) {
+    final page = _lassoPage;
+    final reach = drag.fold<double>(
+      0,
+      (sum, p) => math.max(sum, (p - _lassoStartScreen).distance),
+    );
+    final a = _toPage(page, _lassoStartScreen);
+    if (reach < 12) {
+      widget.onTextTap?.call(page, a);
+      return;
+    }
+    final b = _toPage(page, drag.last);
+    final box = Rect.fromPoints(a, b);
+    final p = widget.editor.pages[page];
+    final clipped = box.intersect(
+      Rect.fromLTWH(0, 0, p.width.toDouble(), p.height.toDouble()),
+    );
+    if (clipped.width < _minImageSize || clipped.height < _minImageSize) {
+      widget.onTextTap?.call(page, a);
+      return;
+    }
+    widget.onTextBox?.call(page, clipped);
   }
 
   void _finishLasso(List<Offset> lasso) {
@@ -935,10 +1138,13 @@ class EditorViewportState extends State<EditorViewport> {
           .inkAt(page, at.dx, at.dy, 8 / (_view.value.zoom * logicalPxPerCoord))
           .take(1)
           .toList();
-      final assets = ink.isNotEmpty
+      final texts = ink.isNotEmpty
+          ? const <TextElement>[]
+          : widget.editor.textsAt(page, at.dx, at.dy).take(1).toList();
+      final assets = ink.isNotEmpty || texts.isNotEmpty
           ? const <AssetElement>[]
           : widget.editor.assetsAt(page, at.dx, at.dy).take(1).toList();
-      _setSelection(page, ink, assets);
+      _setSelection(page, ink, assets, texts);
       return;
     }
     final polygon = [
@@ -948,6 +1154,7 @@ class EditorViewportState extends State<EditorViewport> {
       page,
       widget.editor.inkInPolygon(page, polygon),
       widget.editor.assetsInPolygon(page, polygon),
+      widget.editor.textsInPolygon(page, polygon),
     );
   }
 
@@ -1001,6 +1208,7 @@ class EditorViewportState extends State<EditorViewport> {
       return;
     }
     if (e.pointer == _penPointer) {
+      _penLast = e.localPosition;
       final live = _stroke!;
       if (_selecting) {
         _moveSelect(e.localPosition);
@@ -1155,7 +1363,10 @@ class EditorViewportState extends State<EditorViewport> {
                   bounds: _selectionPage < 0 ? null : _selectionBounds(),
                   handles: _selectionPage >= 0 && _singleImage
                       ? _selAssets.first.bounds
-                      : null,
+                      : (_selectionPage >= 0 && _singleText
+                            ? _selTexts.first.bounds
+                            : null),
+                  textDrag: _textDrag,
                   cropping: _cropping,
                   lassoPage: _lassoPage,
                   lasso: _lasso,
@@ -1356,7 +1567,29 @@ class _EditorPainter extends CustomPainter {
       }
     }
     final lasso = sel.lasso;
-    if (sel.lassoPage == i && lasso != null && lasso.length > 1) {
+    if (sel.lassoPage == i &&
+        lasso != null &&
+        lasso.length > 1 &&
+        sel.textDrag) {
+      Offset toPage(Offset s) {
+        final w = (s - v.offset) / v.zoom;
+        return Offset(
+          (w.dx - left) / logicalPxPerCoord,
+          (w.dy - top) / logicalPxPerCoord,
+        );
+      }
+
+      final r = Rect.fromPoints(toPage(lasso.first), toPage(lasso.last));
+      canvas
+        ..drawRect(r, Paint()..color = accent.withValues(alpha: 0.08))
+        ..drawRect(
+          r,
+          Paint()
+            ..color = accent
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5 * px,
+        );
+    } else if (sel.lassoPage == i && lasso != null && lasso.length > 1) {
       // The lasso points are screen positions: back to this page's coords.
       final path = Path();
       for (var k = 0; k < lasso.length; k++) {

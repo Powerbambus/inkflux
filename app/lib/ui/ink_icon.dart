@@ -90,6 +90,7 @@ abstract final class InkIcons {
     'M4 12v2a2 2 0 002 2h2',
     'M12 12l8 3.2-3.6 1.4-1.4 3.6z',
   ]);
+  static const text = InkIconData(['M5 7V5h14v2', 'M12 5v14', 'M9 19h6']);
   static final image = InkIconData([
     _rr(3.5, 5, 17, 14, 2),
     'M3.5 16l5-5 4 4 3-3 5 5',

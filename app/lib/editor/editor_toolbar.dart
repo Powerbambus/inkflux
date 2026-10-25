@@ -17,6 +17,7 @@ InkIconData iconOfTool(EditorTool tool) => switch (tool) {
   EditorTool.highlighter => InkIcons.highlighter,
   EditorTool.eraser => InkIcons.eraser,
   EditorTool.select => InkIcons.selectInk,
+  EditorTool.text => InkIcons.text,
 };
 
 String nameOfBrush(AppLocalizations l10n, EditorTool tool) => switch (tool) {
@@ -26,11 +27,12 @@ String nameOfBrush(AppLocalizations l10n, EditorTool tool) => switch (tool) {
   EditorTool.highlighter => l10n.toolMarker,
   EditorTool.eraser => l10n.toolEraser,
   EditorTool.select => l10n.toolSelect,
+  EditorTool.text => l10n.toolText,
 };
 
 /// The tools of the toolbar: the pen (with the brush chosen last), the
 /// highlighter, the eraser and the selection.
-enum _Slot { pen, highlighter, eraser, select, image }
+enum _Slot { pen, highlighter, eraser, select, text, image }
 
 /// The tool buttons. Tapping the button of the tool that is already
 /// selected opens its settings.
@@ -78,6 +80,7 @@ class ToolButtons extends StatelessWidget {
             ),
             _Slot.eraser => (EditorTool.eraser, l10n.toolEraser, 'tool-eraser'),
             _Slot.select => (EditorTool.select, l10n.toolSelect, 'tool-select'),
+            _Slot.text => (EditorTool.text, l10n.toolText, 'tool-text'),
             _Slot.image => throw StateError('handled above'),
           };
           final selected = s == _Slot.pen
@@ -253,9 +256,12 @@ class WidthPresets extends StatelessWidget {
 
   final ToolState tools;
 
-  static List<int> presetsOf(EditorTool tool) => tool == EditorTool.highlighter
-      ? const [300, 450, 650]
-      : const [30, 60, 110];
+  static List<int> presetsOf(EditorTool tool) => switch (tool) {
+    EditorTool.highlighter => const [300, 450, 650],
+    // Small annotation, body text, heading (Section 8.4.3).
+    EditorTool.text => const [353, 423, 706],
+    _ => const [30, 60, 110],
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -369,7 +375,11 @@ Future<void> showPenSettings(
   ToolState tools,
   EditorTool tool,
 ) async {
-  if (tool == EditorTool.eraser || tool == EditorTool.select) return;
+  if (tool == EditorTool.eraser ||
+      tool == EditorTool.select ||
+      tool == EditorTool.text) {
+    return;
+  }
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,

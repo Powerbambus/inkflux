@@ -331,6 +331,40 @@ final class TextElement {
   /// The file had a `spans` key (possibly empty); kept for a later writer.
   final bool hadSpansKey;
   final int? createdAt;
+
+  /// The length of [content] in Unicode code points (the unit of spans).
+  int get length => content.runes.length;
+
+  /// A copy with other box, content or default style; [spans] replaces the
+  /// spans. Everything else is kept.
+  TextElement copyWith({
+    int? x,
+    int? y,
+    int? width,
+    int? height,
+    String? content,
+    FontRequest? font,
+    int? fontSize,
+    InkColor? color,
+    bool? bold,
+    bool? italic,
+    List<TextSpanRange>? spans,
+  }) => TextElement(
+    id: id,
+    x: x ?? this.x,
+    y: y ?? this.y,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    content: content ?? this.content,
+    font: font ?? this.font,
+    fontSize: fontSize ?? this.fontSize,
+    color: color ?? this.color,
+    bold: bold ?? this.bold,
+    italic: italic ?? this.italic,
+    spans: spans ?? this.spans,
+    hadSpansKey: hadSpansKey,
+    createdAt: createdAt,
+  );
 }
 
 /// Kinds of placed assets.

@@ -77,6 +77,26 @@ class PageTileCache extends ChangeNotifier {
   static double tileScaleFor(double pixelsPerCoord) =>
       math.pow(2, (math.log(pixelsPerCoord) / math.ln2).ceil()).toDouble();
 
+  int _hiddenPage = -1;
+  String? _hiddenText;
+
+  /// Stops drawing the text with the id [textId] on page [pageIndex] (the
+  /// editing field shows it); null shows it again.
+  void hideText(int pageIndex, String? textId) {
+    final oldPage = _hiddenPage;
+    final oldId = _hiddenText;
+    _hiddenPage = textId == null ? -1 : pageIndex;
+    _hiddenText = textId;
+    for (final (page, id) in [(oldPage, oldId), (pageIndex, textId)]) {
+      if (page < 0 || page >= editor.pages.length || id == null) continue;
+      for (final layer in editor.pages[page].layers) {
+        for (final t in layer.texts) {
+          if (t.id == id) _onChange(EditChange(page, t.bounds));
+        }
+      }
+    }
+  }
+
   void _onChange(EditChange change) {
     final area = change.region.inflate(1);
     final added = change.added;
@@ -320,6 +340,7 @@ class PageTileCache extends ChangeNotifier {
       strings,
       pixelInCoord: 1 / key.scale,
       region: _rectOf(key),
+      hiddenTextId: key.page == _hiddenPage ? _hiddenText : null,
     );
     return _finish(recorder);
   }

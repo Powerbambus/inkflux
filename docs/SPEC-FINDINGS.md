@@ -454,6 +454,45 @@ new pixels, which is a different asset with another hash.
 - Suggested fix: none for 0.5.0; a `rotation` field would be needed for
   non-destructive turning.
 
+### F40. The font of a new text object (Sections 8.3, 8.4.1)
+
+`font_family` is required and may be any name; the spec does not say what a
+writer puts there when the user has not chosen a particular font.
+
+- Chosen: the generic family itself (`sans-serif`, `serif`, `monospace`) is
+  written as `font_family`, with the same value as `generic_family`. A reader
+  does not have to substitute anything for it (the reader of this app counts
+  a generic name as no substitution).
+- Suggested fix: say that a writer without a font choice may use a generic
+  family name as `font_family`.
+
+### F41. How styles follow edits of the content (Section 8.3.1)
+
+The spec defines spans for a given content but not what happens to them when
+the user types.
+
+- Chosen: the first and the last characters that an edit did not change keep
+  their styles (moved if the length changed); what was typed or pasted gets
+  the default style of the text object; a span that reached into the changed
+  part is cut there; spans that become empty are dropped; neighbouring spans
+  with the same style are merged, and entries that say what the default says
+  are left out. The style buttons act on the selected characters, or on the
+  whole text if nothing is selected (the defaults change then and the spans
+  lose that property). Positions are counted in Unicode code points, not
+  UTF-16 units.
+- Suggested fix: none needed; it is the application's choice.
+
+### F42. The height of a text box (Sections 8.3, 8.6.5)
+
+The spec clips text at the box and says nothing about boxes that grow.
+
+- Chosen: while a text is edited it is shown in full; when the edit ends, a
+  box that is lower than its text (at 120% line height, Section 8.6.1) is
+  made as high as the text needs, up to the end of the page. Nothing is
+  cut off by the app, so the content is always visible; a box the user made
+  smaller afterwards clips as the spec says.
+- Suggested fix: none needed.
+
 ## Implementation notes (not spec findings)
 
 - ZIP64 reading is delegated to the `archive` package. Writing of ZIP64 (more

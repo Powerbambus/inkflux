@@ -66,6 +66,15 @@ all pages; asks first), plus add a page, insert a blank page after a chosen
 one, select all, and undo and redo. A long press on a page in the overview
 picks it up, and dropping it on another page puts it at that place.
 
+## Fingers
+
+With the pens a finger moves and zooms the page unless "Draw with finger" is
+on. With the select and the text tool (and so for images, which are edited
+with the select tool) a single finger always works on the page: it draws the
+lasso, moves the selection, pulls the handles and places or edits text. A
+second finger stops that and turns the two into a pinch that moves and zooms
+the page; a finger that starts beside the page moves it as well.
+
 ## Selecting and moving
 
 The Select tool draws a lasso; strokes and shapes with at least half of their
@@ -101,11 +110,37 @@ On save the `assets` array of a changed page is written again from the layers
 without compression, and asset files that nothing refers to any more are
 removed (F38). Images cannot be rotated (F39).
 
+## Text
+
+The Text tool (a button of the toolbar) places and edits text boxes
+(Section 8). A tap puts a new box (one line high, 6 cm wide) at that place,
+a drag makes a box of the dragged size, and a tap on an existing text edits
+it. The text is edited in place: a field sits where the box is, is scaled
+with the page and uses the fonts and the line height of the painted text
+(`lib/editor/text_edit.dart`); the painted copy is hidden meanwhile
+(`PageTileCache.hideText`). The colours and the three sizes of the toolbar
+(10, 12 and 20 pt) are the style of new text, and while a text is edited they
+apply to the selected characters, or to all of it if nothing is selected. A
+bar above shows Bold, Italic, Underline, Strike-through, the font family
+(sans serif, serif, monospace) and Delete and Done. Spans follow typing
+(`adjustSpans`, F41).
+
+The whole edit is one undo step, and an empty new text leaves nothing at all
+in the history (`NoteEditor.cancelGroup`). A tap elsewhere, another tool,
+Escape, undo or Done ends the edit; a box that is lower than its text grows
+(F42).
+
+With the select tool a text is selected by a tap or a lasso like ink and
+images, moved with a drag, and, when it is the only thing selected, stretched
+with the eight handles (it wraps again) or edited with the pencil button of
+the bar. A text is saved in the `text_objects` array of its page; entries the
+editor did not change are written back as they were, with all their keys.
+
 ## Toolbar
 
 Round, icon-only tool buttons: Pen (the brush chosen last: Ballpoint,
-Fountain or Pencil), Highlighter, Eraser, Select, and Image (which adds a
-picture and is no tool); the selected one is filled with the
+Fountain or Pencil), Highlighter, Eraser, Select, Text, and Image (which adds
+a picture and is no tool); the selected one is filled with the
 accent. Tapping the selected button opens the settings: brush, colour, width,
 "Draw with finger". On wide screens the colours and three widths of the tool
 are in the bar itself. On a phone the bar floats at the bottom; its colour

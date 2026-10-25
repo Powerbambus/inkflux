@@ -5,7 +5,15 @@ import 'package:flutter/foundation.dart';
 import 'package:inkflux_core/inkflux_core.dart';
 
 /// What the pen does when it touches the page.
-enum EditorTool { ballpoint, fountain, pencil, highlighter, eraser, select }
+enum EditorTool {
+  ballpoint,
+  fountain,
+  pencil,
+  highlighter,
+  eraser,
+  select,
+  text,
+}
 
 /// The brushes behind the pen button of the toolbar.
 const brushes = [EditorTool.ballpoint, EditorTool.fountain, EditorTool.pencil];
@@ -20,7 +28,7 @@ extension EditorToolPen on EditorTool {
     EditorTool.fountain => PenTool.fountain,
     EditorTool.pencil => PenTool.pencil,
     EditorTool.highlighter => PenTool.highlighter,
-    EditorTool.eraser || EditorTool.select => null,
+    EditorTool.eraser || EditorTool.select || EditorTool.text => null,
   };
 }
 
@@ -46,6 +54,10 @@ const highlighterPalette = <InkColor>[
   InkColor(100, 210, 255, highlighterAlpha),
 ];
 
+/// Font sizes of the text tool in coord units (Section 8.4.3: 353 is about
+/// 10 pt, 423 about 12 pt, 706 about 20 pt).
+const textSizeRange = (min: 200, max: 2000);
+
 /// Widths in coord units (1/100 mm) that the width control offers.
 const penWidthRange = (min: 20, max: 200);
 const highlighterWidthRange = (min: 200, max: 800);
@@ -59,14 +71,19 @@ class ToolState extends ChangeNotifier {
     EditorTool.fountain: penPalette[1],
     EditorTool.pencil: penPalette[0],
     EditorTool.highlighter: highlighterPalette[0],
+    EditorTool.text: penPalette[0],
   };
   final _widths = <EditorTool, int>{
     EditorTool.ballpoint: 40,
     EditorTool.fountain: 70,
     EditorTool.pencil: 50,
     EditorTool.highlighter: 450,
+    EditorTool.text: 423,
   };
   bool _fingerDraws = false;
+  bool _textBold = false;
+  bool _textItalic = false;
+  GenericFamily _textFamily = GenericFamily.sansSerif;
 
   EditorTool get tool => _tool;
   set tool(EditorTool value) {
@@ -100,6 +117,28 @@ class ToolState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The style of new text boxes besides colour and size.
+  bool get textBold => _textBold;
+  set textBold(bool v) {
+    if (v == _textBold) return;
+    _textBold = v;
+    notifyListeners();
+  }
+
+  bool get textItalic => _textItalic;
+  set textItalic(bool v) {
+    if (v == _textItalic) return;
+    _textItalic = v;
+    notifyListeners();
+  }
+
+  GenericFamily get textFamily => _textFamily;
+  set textFamily(GenericFamily v) {
+    if (v == _textFamily) return;
+    _textFamily = v;
+    notifyListeners();
+  }
+
   /// Colour of [tool]; the eraser has none.
   InkColor? colorOf(EditorTool tool) => _colors[tool];
   int? widthOf(EditorTool tool) => _widths[tool];
@@ -123,6 +162,9 @@ class ToolState extends ChangeNotifier {
     'last_brush': _lastBrush.name,
     'style_tool': _styleTool.name,
     'finger_draws': _fingerDraws,
+    'text_bold': _textBold,
+    'text_italic': _textItalic,
+    'text_family': _textFamily.cssName,
     'colors': {for (final e in _colors.entries) e.key.name: e.value.argb},
     'widths': {for (final e in _widths.entries) e.key.name: e.value},
   };
@@ -160,12 +202,19 @@ class ToolState extends ChangeNotifier {
       for (final tool in _widths.keys.toList()) {
         final v = widths[tool.name];
         if (v is int) {
-          final range = tool == EditorTool.highlighter
-              ? highlighterWidthRange
-              : penWidthRange;
+          final range = switch (tool) {
+            EditorTool.highlighter => highlighterWidthRange,
+            EditorTool.text => textSizeRange,
+            _ => penWidthRange,
+          };
           _widths[tool] = v.clamp(range.min, range.max);
         }
       }
+    }
+    if (json['text_bold'] is bool) _textBold = json['text_bold'] as bool;
+    if (json['text_italic'] is bool) _textItalic = json['text_italic'] as bool;
+    if (json['text_family'] is String) {
+      _textFamily = GenericFamily.parse(json['text_family'] as String);
     }
     if (json['finger_draws'] is bool) {
       _fingerDraws = json['finger_draws'] as bool;

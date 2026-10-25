@@ -80,6 +80,7 @@ void paintEditablePage(
   RenderStrings strings, {
   required double pixelInCoord,
   InkBounds? region,
+  String? hiddenTextId,
 }) {
   final content = page.content;
   if (content == null) return;
@@ -115,6 +116,8 @@ void paintEditablePage(
       paintAsset(canvas, a, images[a.assetPath], strings);
     }
     for (final t in layer.texts) {
+      // The text that is being edited is drawn by the editing field.
+      if (t.id == hiddenTextId) continue;
       paintText(canvas, t);
     }
     for (final ink in layer.ink) {

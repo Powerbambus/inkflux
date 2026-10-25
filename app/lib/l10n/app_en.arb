@@ -952,7 +952,7 @@
   "@fingerDrawsLabel": {
     "description": "Switch: a finger draws instead of moving the page."
   },
-  "fingerDrawsHint": "Off: the pen draws, a finger moves and zooms the page.",
+  "fingerDrawsHint": "Off: the pen draws, a finger moves and zooms the page. With the select and text tools a finger always works on the page; two fingers move and zoom.",
   "@fingerDrawsHint": {
     "description": "Explains the finger switch."
   },
@@ -1289,6 +1289,33 @@
   "@imageToBack": {
     "description": "Button that puts the selected image below the other images."
   },
+  "toolText": "Text",
+  "@toolText": {
+    "description": "Name of the tool that places and edits text boxes."
+  },
+  "textBold": "Bold",
+  "@textBold": {"description": "Button that makes text bold."},
+  "textItalic": "Italic",
+  "@textItalic": {"description": "Button that makes text italic."},
+  "textUnderline": "Underline",
+  "@textUnderline": {"description": "Button that underlines text."},
+  "textStrikethrough": "Strikethrough",
+  "@textStrikethrough": {"description": "Button that strikes text through."},
+  "textFontTooltip": "Font: {name}",
+  "@textFontTooltip": {
+    "description": "Button that changes the font family of the text; the name is the family now in use.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "fontSansSerif": "Sans serif",
+  "@fontSansSerif": {"description": "Name of the generic sans-serif font family."},
+  "fontSerif": "Serif",
+  "@fontSerif": {"description": "Name of the generic serif font family."},
+  "fontMonospace": "Monospace",
+  "@fontMonospace": {"description": "Name of the generic monospace font family."},
+  "textDelete": "Delete text",
+  "@textDelete": {"description": "Button that deletes the text box that is being edited."},
+  "textEdit": "Edit text",
+  "@textEdit": {"description": "Button that starts editing the selected text box."},
   "pageCannotBeCopied": "This page cannot be copied.",
   "@pageCannotBeCopied": {
     "description": "Message for an unreadable page."

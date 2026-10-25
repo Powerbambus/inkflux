@@ -293,6 +293,112 @@ final class ReorderAsset extends EditCommand {
   List<EditChange> revert(List<EditablePage> pages) => _move(pages, to, from);
 }
 
+/// Puts a text object on a layer, by default on top of the layer's other
+/// texts.
+final class AddText extends EditCommand {
+  const AddText(this.pageIndex, this.layerNumber, this.text);
+
+  final int pageIndex;
+  final int layerNumber;
+  final TextElement text;
+
+  @override
+  String get label => 'Add text';
+
+  @override
+  List<EditChange> apply(List<EditablePage> pages) {
+    pages[pageIndex].layer(layerNumber).texts.add(text);
+    return [EditChange(pageIndex, text.bounds)];
+  }
+
+  @override
+  List<EditChange> revert(List<EditablePage> pages) {
+    pages[pageIndex]
+        .layer(layerNumber)
+        .texts
+        .removeWhere((t) => identical(t, text));
+    return [EditChange(pageIndex, text.bounds)];
+  }
+}
+
+/// Removes text objects, remembering where they were.
+final class RemoveTexts extends EditCommand {
+  RemoveTexts(this.pageIndex, this.items);
+
+  final int pageIndex;
+  final List<({int layer, int position, TextElement text})> items;
+
+  @override
+  String get label => 'Delete text';
+
+  @override
+  List<EditChange> apply(List<EditablePage> pages) {
+    final sorted = [...items]
+      ..sort((a, b) {
+        final c = a.layer.compareTo(b.layer);
+        return c != 0 ? -c : b.position.compareTo(a.position);
+      });
+    final changes = <EditChange>[];
+    for (final item in sorted) {
+      pages[pageIndex].layer(item.layer).texts.removeAt(item.position);
+      changes.add(EditChange(pageIndex, item.text.bounds));
+    }
+    return changes;
+  }
+
+  @override
+  List<EditChange> revert(List<EditablePage> pages) {
+    final sorted = [...items]
+      ..sort((a, b) {
+        final c = a.layer.compareTo(b.layer);
+        return c != 0 ? c : a.position.compareTo(b.position);
+      });
+    final changes = <EditChange>[];
+    for (final item in sorted) {
+      pages[pageIndex].layer(item.layer).texts.insert(item.position, item.text);
+      changes.add(EditChange(pageIndex, item.text.bounds));
+    }
+    return changes;
+  }
+}
+
+/// Puts a changed copy (moved, resized, other content or style) in place of
+/// each text object, at the same position in the drawing order.
+final class ChangeTexts extends EditCommand {
+  ChangeTexts(this.pageIndex, this.label, this.items);
+
+  final int pageIndex;
+
+  @override
+  final String label;
+  final List<({int layer, int position, TextElement before, TextElement after})>
+  items;
+
+  @override
+  List<EditChange> apply(List<EditablePage> pages) {
+    final changes = <EditChange>[];
+    for (final item in items) {
+      pages[pageIndex].layer(item.layer).texts[item.position] = item.after;
+      changes
+        ..add(EditChange(pageIndex, item.before.bounds))
+        ..add(EditChange(pageIndex, item.after.bounds));
+    }
+    return changes;
+  }
+
+  @override
+  List<EditChange> revert(List<EditablePage> pages) {
+    final changes = <EditChange>[];
+    for (final item in items) {
+      pages[pageIndex].layer(item.layer).texts[item.position] = item.before;
+      changes
+        ..add(EditChange(pageIndex, item.before.bounds))
+        ..add(EditChange(pageIndex, item.after.bounds));
+    }
+    return changes;
+  }
+}
+
 /// Several commands that count as one step of the history.
 final class CompositeCommand extends EditCommand {
   const CompositeCommand(this.label, this.commands);

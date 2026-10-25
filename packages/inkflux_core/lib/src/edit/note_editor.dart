@@ -19,6 +19,7 @@ import 'commands.dart';
 import 'editable_page.dart';
 import 'ink_geometry.dart';
 import 'ink_to_onf.dart';
+import 'text_editing.dart';
 
 // SPEC-AMBIGUITY: Section 10.5 covers readers only (SPEC-FINDINGS F32). A page
 // whose data the reader skipped is not rewritten, so nothing is lost.
@@ -578,14 +579,299 @@ class NoteEditor {
     ];
   }
 
-  /// The `meta.json` of [page] with its assets as the editor has them, or
-  /// null if the file's own entry is already right.
+  // --- texts ---------------------------------------------------------------
+
+  /// Puts a new text object on the top layer of [pageIndex], above the texts
+  /// already there. The box is [x], [y], [width], [height] in coord units.
+  /// Returns the new text.
+  TextElement addText(
+    int pageIndex, {
+    required int x,
+    required int y,
+    required int width,
+    required int height,
+    String content = '',
+    FontRequest font = const FontRequest('sans-serif', GenericFamily.sansSerif),
+    int fontSize = 423,
+    InkColor color = InkColor.black,
+    bool bold = false,
+    bool italic = false,
+    DateTime? now,
+  }) {
+    _checkEditable(pageIndex);
+    if (width < 1 || height < 1 || fontSize < 1) {
+      throw ArgumentError('a text box needs a size and a font size');
+    }
+    final page = pages[pageIndex];
+    final text = TextElement(
+      id: page.nextTextId(),
+      x: x,
+      y: y,
+      width: width,
+      height: height,
+      content: content,
+      font: font,
+      fontSize: fontSize,
+      color: color,
+      bold: bold,
+      italic: italic,
+      createdAt: (now ?? DateTime.now()).millisecondsSinceEpoch,
+    );
+    final command = AddText(pageIndex, page.topLayer, text);
+    _emit(command.apply(pages));
+    _record(command);
+    return text;
+  }
+
+  /// The texts of [pageIndex] whose box contains ([x], [y]), top-most first.
+  List<TextElement> textsAt(int pageIndex, double x, double y) {
+    final hits = <TextElement>[];
+    for (final layer in pages[pageIndex].layers.reversed) {
+      for (final t in layer.texts.reversed) {
+        if (t.bounds.contains(x, y)) hits.add(t);
+      }
+    }
+    return hits;
+  }
+
+  /// The texts of [pageIndex] that a lasso around [polygon] holds: those
+  /// with the center and at least three of the four corners inside.
+  List<TextElement> textsInPolygon(
+    int pageIndex,
+    List<(double, double)> polygon,
+  ) {
+    if (polygon.length < 3) return const [];
+    final hits = <TextElement>[];
+    for (final layer in pages[pageIndex].layers) {
+      for (final t in layer.texts) {
+        final b = t.bounds;
+        final corners = [
+          (b.left, b.top),
+          (b.right, b.top),
+          (b.right, b.bottom),
+          (b.left, b.bottom),
+        ].where((c) => polygonContains(polygon, c.$1, c.$2)).length;
+        final center = polygonContains(
+          polygon,
+          (b.left + b.right) / 2,
+          (b.top + b.bottom) / 2,
+        );
+        if (center && corners >= 3) hits.add(t);
+      }
+    }
+    return hits;
+  }
+
+  /// Replaces texts of [pageIndex] by changed copies, one pair each (old,
+  /// new), as one step; returns the new elements in the order of [changes].
+  /// Within a group, changing the same texts again merges into the change
+  /// before it, so typing or dragging is one step.
+  List<TextElement> changeTexts(
+    int pageIndex,
+    List<(TextElement, TextElement)> changes, {
+    String label = 'Change text',
+  }) {
+    _checkEditable(pageIndex);
+    final items =
+        <({int layer, int position, TextElement before, TextElement after})>[];
+    final newOf = Map<TextElement, TextElement>.identity();
+    for (final (old, changed) in changes) {
+      newOf[old] = changed;
+    }
+    for (final layer in pages[pageIndex].layers) {
+      for (var i = 0; i < layer.texts.length; i++) {
+        final t = layer.texts[i];
+        final changed = newOf[t];
+        if (changed != null) {
+          items.add((
+            layer: layer.number,
+            position: i,
+            before: t,
+            after: changed,
+          ));
+        }
+      }
+    }
+    if (items.isEmpty) return const [];
+    final result = [for (final (old, _) in changes) newOf[old]!];
+    final group = _group;
+    final at = group?.lastIndexWhere((c) => c is ChangeTexts) ?? -1;
+    if (group != null && at >= 0) {
+      final last = group[at] as ChangeTexts;
+      final byAfter = {for (final m in last.items) m.after: m};
+      if (last.pageIndex == pageIndex &&
+          last.items.length == items.length &&
+          items.every((m) => byAfter.containsKey(m.before))) {
+        group[at] = ChangeTexts(pageIndex, last.label, [
+          for (final m in items)
+            (
+              layer: m.layer,
+              position: m.position,
+              before: byAfter[m.before]!.before,
+              after: m.after,
+            ),
+        ]);
+        _emit(ChangeTexts(pageIndex, label, items).apply(pages));
+        return result;
+      }
+    }
+    final command = ChangeTexts(pageIndex, label, items);
+    _emit(command.apply(pages));
+    _record(command);
+    return result;
+  }
+
+  /// Moves [targets] by ([dx], [dy]) coord units; returns the moved copies.
+  List<TextElement> moveTexts(
+    int pageIndex,
+    Iterable<TextElement> targets,
+    int dx,
+    int dy,
+  ) {
+    final list = targets.toList();
+    if (dx == 0 && dy == 0) return list;
+    return changeTexts(pageIndex, [
+      for (final t in list) (t, t.copyWith(x: t.x + dx, y: t.y + dy)),
+    ], label: 'Move');
+  }
+
+  /// Gives [text] the content [content]; its spans follow. Returns the new
+  /// element. Content beyond the longest a text may have (Section 8.3) is
+  /// cut.
+  TextElement setTextContent(int pageIndex, TextElement text, String content) {
+    var c = content;
+    if (c.runes.length > maxTextLength) {
+      c = String.fromCharCodes(c.runes.take(maxTextLength));
+    }
+    return changeTexts(pageIndex, [
+      (text, withContent(text, c)),
+    ], label: 'Edit text').single;
+  }
+
+  /// Removes [targets] from [pageIndex] as one step.
+  int removeTexts(int pageIndex, Iterable<TextElement> targets) {
+    _checkEditable(pageIndex);
+    final wanted = Set<TextElement>.identity()..addAll(targets);
+    final items = <({int layer, int position, TextElement text})>[];
+    for (final layer in pages[pageIndex].layers) {
+      for (var i = 0; i < layer.texts.length; i++) {
+        if (wanted.contains(layer.texts[i])) {
+          items.add((layer: layer.number, position: i, text: layer.texts[i]));
+        }
+      }
+    }
+    if (items.isEmpty) return 0;
+    final command = RemoveTexts(pageIndex, items);
+    _emit(command.apply(pages));
+    _record(command);
+    return items.length;
+  }
+
+  /// Takes back everything of the open group and forgets it: nothing is put
+  /// in the history. For an edit that the user abandons.
+  void cancelGroup() {
+    final group = _group;
+    if (group == null) throw StateError('no group is open');
+    _group = null;
+    for (final c in group.reversed) {
+      _emit(c.revert(pages));
+      if (c.changesPages) _structureChanged();
+    }
+  }
+
+  /// [value] as JSON text, with colour strings (`#rrggbbaa`) in capitals, so
+  /// that the same colour in another notation counts as unchanged.
+  static String _canonical(Object? value) => jsonEncode(
+    value,
+    toEncodable: (v) => v,
+  ).replaceAllMapped(RegExp(r'"#[0-9a-fA-F]{8}"'), (m) => m[0]!.toUpperCase());
+
+  /// The `text_objects` array of [page]'s `meta.json`. An entry of the file
+  /// that the editor did not change is kept as it was, with all its keys;
+  /// for a changed one only the fields that the spec defines are written, the
+  /// other keys of the entry stay.
+  List<Map<String, Object?>> _textsJson(
+    EditablePage page,
+    Map<String, Object?>? meta,
+  ) {
+    final original = <String, Map<String, Object?>>{
+      for (final t in (meta?['text_objects'] as List<Object?>? ?? const []))
+        if (t is Map && t['id'] is String)
+          t['id'] as String: Map<String, Object?>.from(t),
+    };
+    String hex(InkColor c) =>
+        '#${[c.red, c.green, c.blue, c.alpha].map((v) => v.toRadixString(16).padLeft(2, '0')).join().toUpperCase()}';
+    final result = <Map<String, Object?>>[];
+    for (final layer in page.layers) {
+      for (final t in layer.texts) {
+        final generated = <String, Object?>{
+          'id': t.id,
+          if (t.createdAt != null) 'created_at': t.createdAt,
+          'layer': layer.number,
+          'x': t.x,
+          'y': t.y,
+          'width': t.width,
+          'height': t.height,
+          'content': t.content,
+          'font_family': t.font.family,
+          'generic_family': t.font.generic.cssName,
+          'font_size': t.fontSize,
+          'color': hex(t.color),
+          'bold': t.bold,
+          'italic': t.italic,
+          if (t.spans.isNotEmpty || t.hadSpansKey)
+            'spans': [
+              for (final s in t.spans)
+                {
+                  'start': s.start,
+                  'end': s.end,
+                  if (s.style.bold != null) 'bold': s.style.bold,
+                  if (s.style.italic != null) 'italic': s.style.italic,
+                  if (s.style.underline != null) 'underline': s.style.underline,
+                  if (s.style.strikethrough != null)
+                    'strikethrough': s.style.strikethrough,
+                  if (s.style.color != null) 'color': hex(s.style.color!),
+                  if (s.style.fontSize != null) 'font_size': s.style.fontSize,
+                  if (s.style.font != null) ...{
+                    'font_family': s.style.font!.family,
+                    'generic_family': s.style.font!.generic.cssName,
+                  },
+                },
+            ],
+        };
+        final old = original[t.id];
+        if (old != null) {
+          // Unchanged as far as the editor knows: keep the entry (the keys
+          // the file has, also unknown ones and ones in another notation).
+          final same = generated.entries.every(
+            (e) => _canonical(old[e.key]) == _canonical(e.value),
+          );
+          if (same) {
+            result.add(old);
+            continue;
+          }
+        }
+        result.add(
+          {...?old, ...generated}
+            ..removeWhere((k, v) => k == 'spans' && !generated.containsKey(k)),
+        );
+      }
+    }
+    return result;
+  }
+
+  /// The `meta.json` of [page] with its assets and texts as the editor has
+  /// them, or null if the file's own entry is already right.
   Map<String, Object?>? _metaWithAssets(EditablePage page) {
     final meta = _metaOf(page);
     if (meta == null) return null;
     final assets = _assetsJson(page, meta);
-    if (jsonEncode(assets) == jsonEncode(meta['assets'])) return null;
-    return {...meta, 'assets': assets};
+    final texts = _textsJson(page, meta);
+    if (jsonEncode(assets) == jsonEncode(meta['assets']) &&
+        _canonical(texts) == _canonical(meta['text_objects'])) {
+      return null;
+    }
+    return {...meta, 'assets': assets, 'text_objects': texts};
   }
 
   // --- pages ---------------------------------------------------------------
@@ -765,7 +1051,11 @@ class NoteEditor {
         if (p.sourceId == null) {
           sources.add(
             PageSource.created(
-              meta: {...p.newMeta!, 'assets': _assetsJson(p, p.newMeta)},
+              meta: {
+                ...p.newMeta!,
+                'assets': _assetsJson(p, p.newMeta),
+                'text_objects': _textsJson(p, p.newMeta),
+              },
               strokes: encodePageStrokes(p),
             ),
           );
