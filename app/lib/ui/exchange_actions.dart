@@ -24,7 +24,7 @@ Future<void> importFlow(BuildContext context, LibraryController library) async {
     picked = await exchange.pickNote();
   } on Exception {
     if (!context.mounted) return;
-    await _message(context, l10n.openFailedTitle, l10n.importReadFailed);
+    await showMessage(context, l10n.openFailedTitle, l10n.importReadFailed);
     return;
   }
   if (picked == null || !context.mounted) return;
@@ -79,7 +79,7 @@ Future<Uint8List?> _read(
   } on Exception {
     if (!context.mounted) return null;
     final l10n = AppLocalizations.of(context);
-    await _message(context, l10n.openFailedTitle, l10n.importReadFailed);
+    await showMessage(context, l10n.openFailedTitle, l10n.importReadFailed);
     return null;
   }
 }
@@ -102,7 +102,7 @@ Future<StoragePath?> importBytes(
   try {
     library.validateImport(bytes);
   } on ImportInvalid catch (e) {
-    await _message(
+    await showMessage(
       context,
       l10n.importInvalidTitle,
       l10n.importInvalidBody(name, e.section, e.message),
@@ -179,11 +179,12 @@ Future<void> exportEntry(
     }
   } on Exception {
     if (!context.mounted) return;
-    await _message(context, l10n.errorTitle, l10n.exportFailed);
+    await showMessage(context, l10n.errorTitle, l10n.exportFailed);
   }
 }
 
-Future<void> _message(BuildContext context, String title, String body) {
+/// A dialog with a title, a text and a button that closes it.
+Future<void> showMessage(BuildContext context, String title, String body) {
   final l10n = AppLocalizations.of(context);
   return showDialog<void>(
     context: context,

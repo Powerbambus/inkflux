@@ -10,6 +10,7 @@ import '../theme/ink_tokens.dart';
 import 'common.dart';
 import 'exchange_actions.dart';
 import 'library_actions.dart';
+import 'pdf_export_actions.dart';
 
 /// The menu of a card: rename, move, delete.
 class EntryMenu extends StatelessWidget {
@@ -40,6 +41,8 @@ class EntryMenu extends StatelessWidget {
             moveEntry(context, library, entry);
           case EntryAction.export:
             exportEntry(context, library, entry);
+          case EntryAction.exportPdf:
+            exportEntryAsPdf(context, library, entry);
           case EntryAction.delete:
             deleteEntry(context, library, entry);
         }
@@ -57,6 +60,11 @@ class EntryMenu extends StatelessWidget {
           PopupMenuItem(
             value: EntryAction.export,
             child: _item(Icons.ios_share, l10n.menuExport),
+          ),
+        if (entry.kind == EntryKind.note)
+          PopupMenuItem(
+            value: EntryAction.exportPdf,
+            child: _item(Icons.picture_as_pdf_outlined, l10n.menuExportPdf),
           ),
         PopupMenuItem(
           value: EntryAction.delete,
@@ -519,6 +527,15 @@ Future<void> showEntrySheet(
               onTap: () {
                 Navigator.of(sheetContext).pop();
                 exportEntry(context, library, entry);
+              },
+            ),
+          if (entry.kind == EntryKind.note)
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf_outlined),
+              title: Text(l10n.menuExportPdf),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                exportEntryAsPdf(context, library, entry);
               },
             ),
           ListTile(

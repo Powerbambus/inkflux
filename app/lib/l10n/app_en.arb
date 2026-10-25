@@ -891,6 +891,34 @@
   "@exportFailed": {
     "description": "Message when exporting fails."
   },
+  "menuExportPdf": "Export as PDF",
+  "@menuExportPdf": {
+    "description": "Menu entry that exports a note as a PDF file."
+  },
+  "exportPdfTitle": "Export as PDF",
+  "@exportPdfTitle": {
+    "description": "Title of the dialog that shows the progress of a PDF export."
+  },
+  "exportPdfProgress": "Page {done} of {total}",
+  "@exportPdfProgress": {
+    "description": "Progress of a PDF export: the number of pages written and the number of pages of the note.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "exportPdfFailed": "The PDF could not be created.",
+  "@exportPdfFailed": {
+    "description": "Message when a PDF export fails."
+  },
+  "exportPdfUnreadablePage": "This page could not be read",
+  "@exportPdfUnreadablePage": {
+    "description": "Heading on the page of an exported PDF that stands in for a note page that could not be read."
+  },
   "storageDeviceDescAndroid": "Notes are stored inside the app on this device. They are removed when you uninstall InkFlux or clear its data. Export a note to keep a copy elsewhere.",
   "@storageDeviceDescAndroid": {
     "description": "Description of the local storage option on Android."

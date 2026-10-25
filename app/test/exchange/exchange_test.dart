@@ -388,11 +388,47 @@ void main() {
       expect(exchange.saved, isEmpty);
     });
 
+    testWidgets('exports a note as a PDF file with its name', (tester) async {
+      await pumpApp(tester, storage: storage, exchange: exchange);
+      await openMenuOf(tester, 'Notiz.onf');
+      await tester.tap(find.text('Export as PDF'));
+      // The pictures of the export are made outside of the fake clock, the
+      // pause between pages is on it.
+      for (var i = 0; i < 20 && exchange.saved.isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pumpAndSettle();
+      expect(exchange.saved, hasLength(1));
+      expect(exchange.saved.single.$1, 'Notiz.pdf');
+      expect(String.fromCharCodes(exchange.saved.single.$2.take(5)), '%PDF-');
+      expect(find.text('Copy saved.'), findsOneWidget);
+      expect(find.byKey(const Key('export-pdf-progress')), findsNothing);
+      // The note itself is untouched.
+      expect(await storage.stat(p('Notiz.onf')), isNotNull);
+    });
+
+    testWidgets('a note that cannot be read is no PDF', (tester) async {
+      await storage.write(
+        p('Kaputt.onf'),
+        Uint8List.fromList(List.filled(100, 7)),
+      );
+      await pumpApp(tester, storage: storage, exchange: exchange);
+      await openMenuOf(tester, 'Kaputt.onf');
+      await tester.tap(find.text('Export as PDF'));
+      await tester.pumpAndSettle();
+      expect(find.text('The PDF could not be created.'), findsOneWidget);
+      expect(exchange.saved, isEmpty);
+    });
+
     testWidgets('PDF files have no export entry', (tester) async {
       await pumpApp(tester, storage: storage, exchange: exchange);
       await openMenuOf(tester, 'Skript.pdf');
       expect(find.text('Rename'), findsOneWidget);
       expect(find.text('Export a copy'), findsNothing);
+      expect(find.text('Export as PDF'), findsNothing);
     });
 
     testWidgets('export, delete, import again, open', (tester) async {

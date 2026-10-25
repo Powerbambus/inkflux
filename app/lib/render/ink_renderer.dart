@@ -95,9 +95,7 @@ void _paintStroke(Canvas canvas, Stroke s) {
     // Section 7.8: a filled circle with the diameter base_width for every
     // tool; colour and opacity follow the tool rules.
     final p = pts.first;
-    final opacity = s.tool == PenTool.pencil
-        ? _pencilMinOpacity + (1 - _pencilMinOpacity) * _pressure(s, p) / 255
-        : 1.0;
+    final opacity = dotOpacity(s);
     _dot(
       canvas,
       Offset(p.x.toDouble(), p.y.toDouble()),
@@ -123,12 +121,32 @@ void _paintStroke(Canvas canvas, Stroke s) {
   }
 }
 
+/// Opacity of the filled circle that a one-sample stroke is drawn as
+/// (Section 7.8).
+double dotOpacity(Stroke s) => s.tool == PenTool.pencil
+    ? _pencilMinOpacity +
+          (1 - _pencilMinOpacity) * _pressure(s, s.points.first) / 255
+    : 1.0;
+
 Path _polyline(List<StrokePoint> pts) {
   final path = Path()..moveTo(pts.first.x.toDouble(), pts.first.y.toDouble());
   for (final p in pts.skip(1)) {
     path.lineTo(p.x.toDouble(), p.y.toDouble());
   }
   return path;
+}
+
+/// Opacity of each segment of a pencil stroke: the mean pressure of its two
+/// samples, rounded to 1/32 (see the ambiguity note below).
+List<double> pencilLevels(Stroke s) {
+  final pts = s.points;
+  double opacityOf(num pressure) =>
+      _pencilMinOpacity + (1 - _pencilMinOpacity) * pressure / 255;
+  double level(double o) => (o * 32).round() / 32;
+  return [
+    for (var i = 0; i < pts.length - 1; i++)
+      level(opacityOf((_pressure(s, pts[i]) + _pressure(s, pts[i + 1])) / 2)),
+  ];
 }
 
 // SPEC-AMBIGUITY: Section 7.7 leaves the path between samples open and does
@@ -140,14 +158,7 @@ Path _polyline(List<StrokePoint> pts) {
 void _paintPencil(Canvas canvas, Stroke s) {
   final pts = s.points;
   final base = s.baseWidth.toDouble();
-  double opacityOf(num pressure) =>
-      _pencilMinOpacity + (1 - _pencilMinOpacity) * pressure / 255;
-  double level(double o) => (o * 32).round() / 32;
-
-  final levels = [
-    for (var i = 0; i < pts.length - 1; i++)
-      level(opacityOf((_pressure(s, pts[i]) + _pressure(s, pts[i + 1])) / 2)),
-  ];
+  final levels = pencilLevels(s);
   var start = 0;
   for (var i = 1; i <= levels.length; i++) {
     if (i < levels.length && levels[i] == levels[start]) continue;
@@ -235,11 +246,12 @@ void _paintVariableWidth(Canvas canvas, Stroke s) {
   canvas.drawPath(path, _fillPaint(color));
 }
 
-/// Adds the quad between the external tangents of two circles. Skipped if
-/// one circle contains the other (the circles alone cover the hull).
-void _addHull(Path path, Offset c1, double r1, Offset c2, double r2) {
+/// The quad between the external tangents of two circles, in clockwise order
+/// on screen. Null if one circle contains the other (the circles alone cover
+/// the hull).
+List<Offset>? hullQuad(Offset c1, double r1, Offset c2, double r2) {
   final d = (c2 - c1).distance;
-  if (d <= (r1 - r2).abs() + 1e-9 || d == 0) return;
+  if (d <= (r1 - r2).abs() + 1e-9 || d == 0) return null;
   final u = (c2 - c1) / d;
   final v = Offset(-u.dy, u.dx);
   final k = (r1 - r2) / d;
@@ -255,6 +267,13 @@ void _addHull(Path path, Offset c1, double r1, Offset c2, double r2) {
   }
   // addOval is clockwise on screen (positive area with y pointing down).
   if (area < 0) quad = quad.reversed.toList();
+  return quad;
+}
+
+/// Adds the hull between two circles to [path] (see [hullQuad]).
+void _addHull(Path path, Offset c1, double r1, Offset c2, double r2) {
+  final quad = hullQuad(c1, r1, c2, r2);
+  if (quad == null) return;
   path
     ..moveTo(quad[0].dx, quad[0].dy)
     ..lineTo(quad[1].dx, quad[1].dy)

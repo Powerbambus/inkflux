@@ -12,7 +12,7 @@ import 'dialogs.dart';
 import 'errors.dart';
 import 'pdf_import.dart';
 
-enum EntryAction { rename, move, export, delete }
+enum EntryAction { rename, move, export, exportPdf, delete }
 
 /// Opens a note in the editor or viewer. A PDF file is made into a note.
 Future<void> openEntry(

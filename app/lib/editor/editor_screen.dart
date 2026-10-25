@@ -21,6 +21,8 @@ import '../theme/ink_tokens.dart';
 import '../ui/dialogs.dart';
 import '../ui/errors.dart';
 import '../ui/ink_icon.dart';
+import '../ui/exchange_actions.dart' show displayNameOf;
+import '../ui/pdf_export_actions.dart';
 import '../ui/pdf_import.dart';
 import '../viewer/notices_screen.dart';
 import 'editor_session.dart';
@@ -437,6 +439,22 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Asks for a PDF file and adds its pages after the page in view, one new
   /// page for each PDF page.
+  /// Exports the note as it is now, with the changes that are not saved yet.
+  Future<void> _exportPdf() async {
+    _finishEdit();
+    final Uint8List bytes;
+    try {
+      bytes = _editor.prepareSave()?.bytes ?? _editor.currentBytes;
+    } on Exception {
+      return _tell(AppLocalizations.of(context).exportPdfFailed);
+    }
+    await exportNoteBytesAsPdf(
+      context,
+      bytes: bytes,
+      fileName: '${displayNameOf(_session.path.name)}.pdf',
+    );
+  }
+
   Future<void> _insertPdf() async {
     final l10n = AppLocalizations.of(context);
     if (!_editor.canChangePages) return _tell(l10n.pagesCannotChange);
@@ -1338,6 +1356,8 @@ class _EditorScreenState extends State<EditorScreen>
                               _duplicatePage();
                             case 'pdf':
                               unawaited(_insertPdf());
+                            case 'export-pdf':
+                              unawaited(_exportPdf());
                             case 'fullscreen':
                               _setFullscreen(true);
                             case 'delete':
@@ -1372,6 +1392,11 @@ class _EditorScreenState extends State<EditorScreen>
                             key: const Key('menu-insert-pdf'),
                             value: 'pdf',
                             child: _MenuRow(InkIcons.pages, l10n.menuInsertPdf),
+                          ),
+                          PopupMenuItem(
+                            key: const Key('menu-export-pdf'),
+                            value: 'export-pdf',
+                            child: _MenuRow(InkIcons.pages, l10n.menuExportPdf),
                           ),
                           PopupMenuItem(
                             value: 'duplicate',
