@@ -117,10 +117,10 @@ final class RemoveInk extends EditCommand {
   }
 }
 
-/// Moves ink: puts a changed copy in place of each element, at the same
+/// Moves or reshapes ink: puts a changed copy in place of each element, at the same
 /// position in the drawing order.
 final class MoveInk extends EditCommand {
-  MoveInk(this.pageIndex, this.items);
+  MoveInk(this.pageIndex, this.items, {this.label = 'Move'});
 
   final int pageIndex;
 
@@ -128,7 +128,7 @@ final class MoveInk extends EditCommand {
   final List<({int layer, int position, Ink before, Ink after})> items;
 
   @override
-  String get label => 'Move';
+  final String label;
 
   @override
   List<EditChange> apply(List<EditablePage> pages) {

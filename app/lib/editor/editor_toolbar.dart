@@ -525,6 +525,14 @@ class PenSettingsSheet extends StatelessWidget {
                   value: tools.fingerDraws,
                   onChanged: (v) => tools.fingerDraws = v,
                 ),
+                SwitchListTile(
+                  key: const Key('shape-snap-switch'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.shapeSnapLabel),
+                  subtitle: Text(l10n.shapeSnapHint),
+                  value: tools.shapeSnap,
+                  onChanged: (v) => tools.shapeSnap = v,
+                ),
               ],
             );
           },

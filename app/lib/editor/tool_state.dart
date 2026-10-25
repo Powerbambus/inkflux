@@ -90,6 +90,7 @@ class ToolState extends ChangeNotifier {
     EditorTool.laser: 9,
   };
   bool _fingerDraws = false;
+  bool _shapeSnap = true;
   bool _textBold = false;
   bool _textItalic = false;
   GenericFamily _textFamily = GenericFamily.sansSerif;
@@ -123,6 +124,15 @@ class ToolState extends ChangeNotifier {
   set fingerDraws(bool value) {
     if (value == _fingerDraws) return;
     _fingerDraws = value;
+    notifyListeners();
+  }
+
+  /// Holding the pen still at the end of a stroke turns it into the nearest
+  /// standard shape.
+  bool get shapeSnap => _shapeSnap;
+  set shapeSnap(bool value) {
+    if (value == _shapeSnap) return;
+    _shapeSnap = value;
     notifyListeners();
   }
 
@@ -171,6 +181,7 @@ class ToolState extends ChangeNotifier {
     'last_brush': _lastBrush.name,
     'style_tool': _styleTool.name,
     'finger_draws': _fingerDraws,
+    'shape_snap': _shapeSnap,
     'text_bold': _textBold,
     'text_italic': _textItalic,
     'text_family': _textFamily.cssName,
@@ -229,6 +240,7 @@ class ToolState extends ChangeNotifier {
     if (json['finger_draws'] is bool) {
       _fingerDraws = json['finger_draws'] as bool;
     }
+    if (json['shape_snap'] is bool) _shapeSnap = json['shape_snap'] as bool;
     _lastBrush = named(json['last_brush'], brushOnly: true) ?? _lastBrush;
     final tool = named(json['tool']);
     if (tool != null) {

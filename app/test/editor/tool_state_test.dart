@@ -12,6 +12,7 @@ void main() {
     final a = ToolState()
       ..tool = EditorTool.pencil
       ..fingerDraws = true
+      ..shapeSnap = false
       ..setColor(EditorTool.pencil, penPalette[2])
       ..setWidth(EditorTool.highlighter, 600)
       ..tool = EditorTool.eraser;
@@ -19,6 +20,8 @@ void main() {
     expect(b.tool, EditorTool.eraser);
     expect(b.lastBrush, EditorTool.pencil);
     expect(b.fingerDraws, isTrue);
+    expect(b.shapeSnap, isFalse);
+    expect(ToolState().shapeSnap, isTrue);
     expect(b.colorOf(EditorTool.pencil), penPalette[2]);
     expect(b.widthOf(EditorTool.highlighter), 600);
   });
@@ -40,7 +43,7 @@ void main() {
   test('damaged settings keep the defaults and widths stay in range', () {
     final s = ToolState()
       ..restore({
-        'tool': 'laser',
+        'tool': 'chisel',
         'last_brush': 'eraser',
         'finger_draws': 'yes',
         'colors': {'ballpoint': 'red', 'highlighter': 0x00FF0000},

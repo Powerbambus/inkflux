@@ -318,6 +318,90 @@ class NoteEditor {
     return [for (final m in items) m.after];
   }
 
+  /// Gives [target] on [pageIndex] the geometry [geometry] and records it for
+  /// undo; returns the changed copy (the [target] is no longer on the page),
+  /// or null if it is not on the page. Within a group, reshaping the same
+  /// shape again merges into the step before it, so a drag is one command.
+  ShapeElement? reshapeInk(
+    int pageIndex,
+    ShapeElement target,
+    ShapeGeometry geometry,
+  ) {
+    final changed = changeInk(
+      pageIndex,
+      [target],
+      (_) => ShapeElement(
+        id: target.id,
+        tool: target.tool,
+        sourceToolType: target.sourceToolType,
+        color: target.color,
+        baseWidth: target.baseWidth,
+        createdAt: target.createdAt,
+        geometry: geometry,
+      ),
+      label: 'Reshape',
+    );
+    return changed.isEmpty ? null : changed.single as ShapeElement;
+  }
+
+  /// Puts the result of [change] in place of each of [targets] on
+  /// [pageIndex], at the same position in the drawing order, and records it
+  /// for undo as one step called [label]. Returns the changed copies (the
+  /// targets are no longer on the page); ink that is not on the page is
+  /// ignored. Within a group, changing the copies again with the same label
+  /// merges into the step before it, so a drag of a slider is one command.
+  List<Ink> changeInk(
+    int pageIndex,
+    Iterable<Ink> targets,
+    Ink Function(Ink) change, {
+    required String label,
+  }) {
+    _checkEditable(pageIndex);
+    final wanted = Set<Ink>.identity()..addAll(targets);
+    final items = <({int layer, int position, Ink before, Ink after})>[];
+    for (final layer in pages[pageIndex].layers) {
+      for (var i = 0; i < layer.ink.length; i++) {
+        final ink = layer.ink[i];
+        if (wanted.contains(ink)) {
+          items.add((
+            layer: layer.number,
+            position: i,
+            before: ink,
+            after: change(ink),
+          ));
+        }
+      }
+    }
+    if (items.isEmpty) return const [];
+    final group = _group;
+    final at = group?.lastIndexWhere((c) => c is MoveInk) ?? -1;
+    if (group != null && at >= 0) {
+      final last = group[at] as MoveInk;
+      final byAfter = {for (final m in last.items) m.after: m};
+      if (last.pageIndex == pageIndex &&
+          last.label == label &&
+          last.items.length == items.length &&
+          items.every((m) => byAfter.containsKey(m.before))) {
+        // Same elements: one change from how they were at the start.
+        group[at] = MoveInk(pageIndex, [
+          for (final m in items)
+            (
+              layer: m.layer,
+              position: m.position,
+              before: byAfter[m.before]!.before,
+              after: m.after,
+            ),
+        ], label: label);
+        _emit(MoveInk(pageIndex, items).apply(pages));
+        return [for (final m in items) m.after];
+      }
+    }
+    final command = MoveInk(pageIndex, items, label: label);
+    _emit(command.apply(pages));
+    _record(command);
+    return [for (final m in items) m.after];
+  }
+
   // --- assets --------------------------------------------------------------
 
   Set<String> _referencedAssets() => {

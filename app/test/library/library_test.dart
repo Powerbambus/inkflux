@@ -92,16 +92,15 @@ void main() {
       expect(find.text('Einkaufsliste'), findsOneWidget);
     });
 
-    testWidgets('a PDF is a plain file: tapping says import is not available', (
+    testWidgets('tapping a PDF imports it; a file that is no PDF is refused', (
       tester,
     ) async {
+      // `Skript.pdf` holds a note, not a PDF.
       await pumpApp(tester, storage: storage);
       await tester.tap(find.text('Skript.pdf'));
-      await tester.pump();
-      expect(
-        find.text('Importing PDF files is not available yet.'),
-        findsOneWidget,
-      );
+      await tester.pumpAndSettle();
+      expect(find.text('Import PDF'), findsOneWidget);
+      expect(find.text('This file is not a PDF.'), findsOneWidget);
     });
 
     testWidgets('a thumbnail of the note is shown', (tester) async {

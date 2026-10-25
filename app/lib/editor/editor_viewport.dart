@@ -26,6 +26,11 @@ const _maxZoom = 8.0;
 const _placeholderWidth = 21000;
 const _placeholderHeight = 29700;
 
+/// How long the pen has to rest at the end of a stroke to turn it into a
+/// shape, and how far (logical pixels) it may wander meanwhile.
+const _holdDelay = Duration(milliseconds: 350);
+const _holdSlop = 6.0;
+
 /// Radius of the eraser in logical pixels on screen.
 const _eraserRadiusPx = 10.0;
 
@@ -40,6 +45,10 @@ const _eraserRadiusPx = 10.0;
 /// - The inverted end of a stylus, and a stylus with a side button pressed,
 ///   erase. The S Pen reports its one button as the primary stylus button
 ///   (spike, section 4); other pens use the secondary one.
+/// - Holding the pen still for a moment at the end of a stroke turns it into
+///   the nearest standard shape (line, ellipse, rectangle, triangle) when
+///   [ToolState.shapeSnap] is set; moving on resizes the shape, lifting the
+///   pen adds it.
 /// - The select tool draws a lasso around ink to select it; dragging inside
 ///   the selection moves it (one step in the history), a tap selects the
 ///   ink under it.
@@ -93,7 +102,21 @@ class SelectionInfo {
     this.cropping = false,
     this.cropped = false,
     this.text = false,
+    this.ink = false,
+    this.color,
+    this.width,
+    this.highlighterOnly = false,
   });
+
+  /// The selection holds ink, whose colour and width can be changed.
+  final bool ink;
+
+  /// The colour and the width of the selected ink, if they are all the same.
+  final InkColor? color;
+  final int? width;
+
+  /// All selected ink is highlighter (its own colours and widths).
+  final bool highlighterOnly;
 
   /// Exactly one text box (and nothing else) is selected: it can be resized
   /// and edited.
@@ -119,10 +142,24 @@ class SelectionInfo {
       other.image == image &&
       other.cropping == cropping &&
       other.cropped == cropped &&
-      other.text == text;
+      other.text == text &&
+      other.ink == ink &&
+      other.color == color &&
+      other.width == width &&
+      other.highlighterOnly == highlighterOnly;
 
   @override
-  int get hashCode => Object.hash(count, image, cropping, cropped, text);
+  int get hashCode => Object.hash(
+    count,
+    image,
+    cropping,
+    cropped,
+    text,
+    ink,
+    color,
+    width,
+    highlighterOnly,
+  );
 }
 
 /// The eight handles of a selected image.
@@ -158,6 +195,7 @@ class _SelectionView {
     required this.page,
     required this.bounds,
     required this.handles,
+    required this.shapeHandles,
     required this.cropping,
     required this.lassoPage,
     required this.lasso,
@@ -172,6 +210,9 @@ class _SelectionView {
 
   /// The rectangle whose handles are shown: a single selected image.
   final InkBounds? handles;
+
+  /// The handles of a single selected shape, in page positions.
+  final List<(double, double)>? shapeHandles;
   final bool cropping;
   final int lassoPage;
   final List<Offset>? lasso;
@@ -239,6 +280,18 @@ class _Live {
 
   /// Where the eraser was last, in screen coordinates.
   Offset? lastErased;
+
+  /// Set once the stroke has snapped to a shape: the shape as it is now, as
+  /// it was when it snapped, the handle the pen drags, and how far the pen
+  /// was from that handle.
+  ShapeGeometry? shape;
+  ShapeGeometry? base;
+
+  /// The width of the shape: how wide the stroke was drawn on average.
+  int width = 0;
+  int handle = 0;
+  Offset grab = Offset.zero;
+  bool keepAspect = false;
 }
 
 /// Asks the painter to draw again.
@@ -286,6 +339,10 @@ class EditorViewportState extends State<EditorViewport>
   _Live? _stroke;
   bool _erasing = false;
 
+  // Holding the pen still turns the stroke into a shape.
+  Timer? _holdTimer;
+  Offset _holdAnchor = Offset.zero;
+
   // The select tool: the selected ink, the lasso, and a move in progress.
   int _selectionPage = -1;
   List<Ink> _selection = const [];
@@ -300,6 +357,8 @@ class EditorViewportState extends State<EditorViewport>
   Offset _lassoStartScreen = Offset.zero;
   bool _moving = false;
   Offset _moveStart = Offset.zero;
+  Offset _shapeGrab = Offset.zero;
+  bool _restyling = false;
   InkBounds? _moveBounds;
   int _movedX = 0;
   int _movedY = 0;
@@ -387,7 +446,7 @@ class EditorViewportState extends State<EditorViewport>
   /// An edit that the selection did not make (undo, a stroke): ink and
   /// images that are not on the page any more cannot stay selected.
   void _onEdit(EditChange change) {
-    if (_moving || _handle != null || !_hasSelection) return;
+    if (_moving || _restyling || _handle != null || !_hasSelection) return;
     if (change.pageIndex != _selectionPage) return;
     final page = widget.editor.pages[_selectionPage];
     final ink = Set<Ink>.identity()..addAll(page.allInk);
@@ -416,6 +475,12 @@ class EditorViewportState extends State<EditorViewport>
 
   bool get _singleText =>
       _selection.isEmpty && _selAssets.isEmpty && _selTexts.length == 1;
+
+  bool get _singleShape =>
+      _selection.length == 1 &&
+      _selection.first is ShapeElement &&
+      _selAssets.isEmpty &&
+      _selTexts.isEmpty;
 
   bool get _singleImage =>
       _selection.isEmpty &&
@@ -447,8 +512,53 @@ class EditorViewportState extends State<EditorViewport>
       image: _singleImage,
       cropping: _cropping,
       cropped: _singleImage && _selAssets.first.crop != null,
+      ink: _selection.isNotEmpty,
+      color:
+          _selection.isNotEmpty &&
+              _selection.every((i) => i.color == _selection.first.color)
+          ? _selection.first.color
+          : null,
+      width:
+          _selection.isNotEmpty &&
+              _selection.every((i) => i.baseWidth == _selection.first.baseWidth)
+          ? _selection.first.baseWidth
+          : null,
+      highlighterOnly:
+          _selection.isNotEmpty &&
+          _selection.every((i) => i.tool == PenTool.highlighter),
     );
   }
+
+  /// Gives the selected ink the colour [color] and/or the width [width]. A
+  /// highlighter keeps its transparency and its own range of widths. A slider
+  /// brackets its drag with [beginStyleDrag] and [endStyleDrag], which makes
+  /// it one step of the history.
+  void restyleSelection({InkColor? color, int? width}) {
+    if (_selection.isEmpty) return;
+    _restyling = true;
+    _selection = widget.editor.changeInk(_selectionPage, _selection, (ink) {
+      final highlighter = ink.tool == PenTool.highlighter;
+      final range = highlighter ? highlighterWidthRange : penWidthRange;
+      return ink.withStyle(
+        color: color == null
+            ? null
+            : InkColor(
+                color.red,
+                color.green,
+                color.blue,
+                highlighter ? ink.color.alpha : color.alpha,
+              ),
+        baseWidth: width?.clamp(range.min, range.max),
+      );
+    }, label: 'Style');
+    _restyling = false;
+    _publish();
+    _live.bump();
+  }
+
+  void beginStyleDrag() => widget.editor.beginGroup('Style');
+
+  void endStyleDrag() => widget.editor.endGroup();
 
   /// Ends the selection.
   void clearSelection() => _setSelection(-1, const []);
@@ -574,6 +684,7 @@ class EditorViewportState extends State<EditorViewport>
   /// as the new size allows, and drop a stroke that was being drawn.
   void _relayout() {
     if (!mounted) return;
+    _holdTimer?.cancel();
     _stroke = null;
     _penPointer = null;
     _erasing = false;
@@ -596,6 +707,7 @@ class EditorViewportState extends State<EditorViewport>
     unawaited(_structureSubscription.cancel());
     unawaited(_changeSubscription.cancel());
     widget.tools.removeListener(_onTool);
+    _holdTimer?.cancel();
     _laserTicker?.dispose();
     _view.dispose();
     _live.dispose();
@@ -852,8 +964,114 @@ class EditorViewportState extends State<EditorViewport>
             e.kind == PointerDeviceKind.mouse || e.pressureMax <= e.pressureMin;
       _stroke = live;
       _addPoint(live, e);
+      _holdAnchor = e.localPosition;
+      _restartHold();
       _live.bump();
     }
+  }
+
+  // --- shape snapping --------------------------------------------------------
+
+  bool get _canSnap => widget.tools.shapeSnap && widget.tools.tool.pen != null;
+
+  void _restartHold() {
+    _holdTimer?.cancel();
+    if (_canSnap) _holdTimer = Timer(_holdDelay, _snapNow);
+  }
+
+  /// The stroke has rested: if it looks like a shape, it becomes one.
+  void _snapNow() {
+    final live = _stroke;
+    if (live == null || live.shape != null || _penPointer == null) return;
+    if (!_canSnap) return;
+    final g = recognizeShape(live.points);
+    if (g == null) return;
+    final p = _pagePoint(live.pageIndex, _penLast);
+    final index = nearestShapeHandle(g, p.dx, p.dy);
+    final at = shapeHandles(g)[index];
+    live
+      ..shape = g
+      ..base = g
+      ..width = _drawnWidth(live)
+      ..handle = index
+      ..grab = Offset(at.$1 - p.dx, at.$2 - p.dy)
+      ..keepAspect = _isRegular(g);
+    HapticFeedback.selectionClick();
+    _live.bump();
+  }
+
+  /// The width the stroke was drawn with on average (pressure and taper
+  /// included), so that the shape looks as wide as the stroke did. A shape
+  /// has no pressure and is always drawn at its base width.
+  int _drawnWidth(_Live live) {
+    final tool = widget.tools.tool;
+    final pen = tool.pen!;
+    final base = widget.tools.widthOf(tool)!;
+    if (pen != PenTool.ballpoint && pen != PenTool.fountain) return base;
+    final widths = sampleWidths(
+      Stroke(
+        id: 0,
+        tool: pen,
+        sourceToolType: pen.index,
+        color: widget.tools.colorOf(tool)!,
+        baseWidth: base,
+        points: live.points,
+        noPressure: live.noPressure,
+      ),
+    );
+    if (widths.isEmpty) return base;
+    final mean = widths.reduce((a, b) => a + b) / widths.length;
+    return mean.round().clamp(1, base);
+  }
+
+  /// A circle or a square keeps its proportions when a corner is dragged.
+  bool _isRegular(ShapeGeometry g) => switch (g) {
+    EllipseGeometry() => g.rx == g.ry,
+    RectangleGeometry() => g.width == g.height,
+    _ => false,
+  };
+
+  /// [screen] on page [i] in coord units, kept on the page.
+  Offset _pagePoint(int i, Offset screen) {
+    final page = widget.editor.pages[i];
+    final p = _toPage(i, screen);
+    return Offset(
+      p.dx.clamp(0, page.width).toDouble(),
+      p.dy.clamp(0, page.height).toDouble(),
+    );
+  }
+
+  /// The pen moved on after the stroke snapped: the shape follows.
+  void _dragSnap(_Live live, Offset screen) {
+    final t = _pagePoint(live.pageIndex, screen) + live.grab;
+    live.shape = dragShapeHandle(
+      live.base!,
+      live.handle,
+      t.dx,
+      t.dy,
+      keepAspect: live.keepAspect,
+    );
+    _live.bump();
+  }
+
+  void _commitShape(_Live live) {
+    final tool = widget.tools.tool;
+    final pen = tool.pen;
+    final shape = live.shape;
+    if (pen == null || shape == null) return;
+    final page = widget.editor.pages[live.pageIndex];
+    widget.editor.addInk(
+      live.pageIndex,
+      ShapeElement(
+        id: page.nextInkId(),
+        tool: pen,
+        sourceToolType: pen.index,
+        color: widget.tools.colorOf(tool)!,
+        baseWidth: live.width,
+        createdAt: DateTime.now().millisecondsSinceEpoch,
+        geometry: shape,
+      ),
+    );
   }
 
   // --- select tool ---------------------------------------------------------
@@ -875,7 +1093,9 @@ class EditorViewportState extends State<EditorViewport>
 
   /// The handle of the selected image under [screen], if any.
   _Handle? _handleAt(int page, Offset screen) {
-    if (!(_singleImage || _singleText) || page != _selectionPage) return null;
+    if (page != _selectionPage) return null;
+    if (_singleShape) return _shapeHandleAt(page, screen);
+    if (!(_singleImage || _singleText)) return null;
     final b = _singleText ? _selTexts.first.bounds : _selAssets.first.bounds;
     _Handle? best;
     // A handle sits on the edge of the box. Inside the box a touch must be
@@ -890,6 +1110,28 @@ class EditorViewportState extends State<EditorViewport>
       }
     }
     return best;
+  }
+
+  /// The handle of the selected shape under [screen], if any. The index of a
+  /// shape's handle is carried as a [_Handle] (they have the same order, and
+  /// a shape has at most eight).
+  _Handle? _shapeHandleAt(int page, Offset screen) {
+    final shape = _selection.first as ShapeElement;
+    final at = _toPage(page, screen);
+    // Inside the shape a touch must be right on a handle, or a small shape
+    // could not be moved.
+    var best = shape.bounds.contains(at.dx, at.dy) ? 12.0 : 22.0;
+    _Handle? found;
+    final points = shapeHandles(shape.geometry);
+    for (var i = 0; i < points.length; i++) {
+      final d = (_toScreen(page, Offset(points[i].$1, points[i].$2)) - screen)
+          .distance;
+      if (d < best) {
+        best = d;
+        found = _Handle.values[i];
+      }
+    }
+    return found;
   }
 
   InkBounds? _selectionBounds() {
@@ -911,7 +1153,14 @@ class EditorViewportState extends State<EditorViewport>
     if (handle != null) {
       // A handle of the selected image resizes or crops it.
       _handle = handle;
-      _handleStart = _singleText ? _selTexts.first : _selAssets.first;
+      if (_singleShape) {
+        final shape = _selection.first as ShapeElement;
+        final p = shapeHandles(shape.geometry)[handle.index];
+        _handleStart = shape;
+        _shapeGrab = Offset(p.$1, p.$2) - at;
+      } else {
+        _handleStart = _singleText ? _selTexts.first : _selAssets.first;
+      }
       widget.editor.beginGroup(_cropping ? 'Crop' : 'Resize');
       _live.bump();
       return;
@@ -999,6 +1248,31 @@ class EditorViewportState extends State<EditorViewport>
 
   void _dragHandle(_Handle handle, Offset at) {
     final page = widget.editor.pages[_selectionPage];
+    if (_singleShape) {
+      final start = _handleStart! as ShapeElement;
+      final t =
+          Offset(
+            at.dx.clamp(0, page.width).toDouble(),
+            at.dy.clamp(0, page.height).toDouble(),
+          ) +
+          _shapeGrab;
+      final next = widget.editor.reshapeInk(
+        _selectionPage,
+        _selection.first as ShapeElement,
+        dragShapeHandle(
+          start.geometry,
+          handle.index,
+          t.dx,
+          t.dy,
+          keepAspect: _isRegular(start.geometry),
+        ),
+      );
+      if (next != null) {
+        _selection = [next];
+        _live.bump();
+      }
+      return;
+    }
     if (_singleText) {
       // A text box is stretched freely; the text wraps again.
       final start = _handleStart! as TextElement;
@@ -1340,8 +1614,14 @@ class EditorViewportState extends State<EditorViewport>
         _moveSelect(e.localPosition);
       } else if (_erasing) {
         _eraseAt(live, e.localPosition);
+      } else if (live.shape != null) {
+        _dragSnap(live, e.localPosition);
       } else {
         _addPoint(live, e);
+        if ((e.localPosition - _holdAnchor).distance > _holdSlop) {
+          _holdAnchor = e.localPosition;
+          _restartHold();
+        }
         _live.bump();
       }
       return;
@@ -1364,6 +1644,8 @@ class EditorViewportState extends State<EditorViewport>
         _endSelect(cancelled: false);
       } else if (_erasing) {
         widget.editor.endGroup();
+      } else if (live.shape != null) {
+        _commitShape(live);
       } else {
         _addPoint(live, e);
         _commit(live);
@@ -1398,6 +1680,7 @@ class EditorViewportState extends State<EditorViewport>
   bool get _selecting => _moving || _lasso != null || _handle != null;
 
   void _endPen() {
+    _holdTimer?.cancel();
     _penPointer = null;
     _stroke = null;
     _erasing = false;
@@ -1514,6 +1797,11 @@ class EditorViewportState extends State<EditorViewport>
                       : (_selectionPage >= 0 && _singleText
                             ? _selTexts.first.bounds
                             : null),
+                  shapeHandles: _selectionPage >= 0 && _singleShape
+                      ? shapeHandles(
+                          (_selection.first as ShapeElement).geometry,
+                        )
+                      : null,
                   textDrag: _textDrag,
                   cropping: _cropping,
                   lassoPage: _lassoPage,
@@ -1614,7 +1902,7 @@ class _EditorPainter extends CustomPainter {
         if (stroke != null &&
             stroke.pageIndex == i &&
             !erasing() &&
-            stroke.points.isNotEmpty) {
+            (stroke.points.isNotEmpty || stroke.shape != null)) {
           final tool = tools.tool;
           final pen = tool.pen;
           if (pen != null) {
@@ -1628,17 +1916,27 @@ class _EditorPainter extends CustomPainter {
                   page.height.toDouble(),
                 ),
               );
+            final shape = stroke.shape;
             paintInk(
               canvas,
-              Stroke(
-                id: 0,
-                tool: pen,
-                sourceToolType: pen.index,
-                color: tools.colorOf(tool)!,
-                baseWidth: tools.widthOf(tool)!,
-                points: stroke.points,
-                noPressure: stroke.noPressure,
-              ),
+              shape != null
+                  ? ShapeElement(
+                      id: 0,
+                      tool: pen,
+                      sourceToolType: pen.index,
+                      color: tools.colorOf(tool)!,
+                      baseWidth: stroke.width,
+                      geometry: shape,
+                    )
+                  : Stroke(
+                      id: 0,
+                      tool: pen,
+                      sourceToolType: pen.index,
+                      color: tools.colorOf(tool)!,
+                      baseWidth: tools.widthOf(tool)!,
+                      points: stroke.points,
+                      noPressure: stroke.noPressure,
+                    ),
             );
             canvas.restore();
           }
@@ -1752,6 +2050,26 @@ class _EditorPainter extends CustomPainter {
             r,
             Paint()..color = sel.cropping ? accent : const Color(0xFFFFFFFF),
           )
+          ..drawRect(
+            r,
+            Paint()
+              ..color = accent
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5 * px,
+          );
+      }
+    }
+    final shapeHandles = sel.shapeHandles;
+    if (sel.page == i && shapeHandles != null) {
+      final half = 6 * px;
+      for (final (x, y) in shapeHandles) {
+        final r = Rect.fromCenter(
+          center: Offset(x, y),
+          width: 2 * half,
+          height: 2 * half,
+        );
+        canvas
+          ..drawRect(r, Paint()..color = const Color(0xFFFFFFFF))
           ..drawRect(
             r,
             Paint()

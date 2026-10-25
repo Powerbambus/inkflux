@@ -28,6 +28,7 @@ import '../viewer/notices_screen.dart';
 import 'editor_session.dart';
 import 'image_import.dart';
 import 'editor_toolbar.dart';
+import 'selection_style.dart';
 import 'editor_viewport.dart';
 import 'page_thumbnails.dart';
 import 'page_views.dart';
@@ -1081,6 +1082,19 @@ class _EditorScreenState extends State<EditorScreen>
                         viewport?.sendToBack,
                       ),
                     ],
+                    if (info.ink)
+                      button(
+                        'selection-style',
+                        l10n.selectionStyle,
+                        InkIcons.ballpoint,
+                        viewport == null
+                            ? null
+                            : () => showSelectionStyle(
+                                context,
+                                viewport,
+                                _selectionInfo,
+                              ),
+                      ),
                     button(
                       'selection-delete',
                       l10n.selectionDelete,

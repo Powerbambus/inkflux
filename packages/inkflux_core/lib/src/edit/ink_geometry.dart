@@ -120,6 +120,40 @@ extension InkGeometry on Ink {
   }
 }
 
+/// Colour and width of ink.
+extension InkStyle on Ink {
+  /// A copy with another [color] and/or [baseWidth]; everything else is kept.
+  Ink withStyle({InkColor? color, int? baseWidth}) {
+    final self = this;
+    switch (self) {
+      case Stroke():
+        return Stroke(
+          id: self.id,
+          tool: self.tool,
+          sourceToolType: self.sourceToolType,
+          color: color ?? self.color,
+          baseWidth: baseWidth ?? self.baseWidth,
+          createdAt: self.createdAt,
+          points: self.points,
+          noPressure: self.noPressure,
+          noTaperStart: self.noTaperStart,
+          noTaperEnd: self.noTaperEnd,
+          hasTimestamps: self.hasTimestamps,
+        );
+      case ShapeElement():
+        return ShapeElement(
+          id: self.id,
+          tool: self.tool,
+          sourceToolType: self.sourceToolType,
+          color: color ?? self.color,
+          baseWidth: baseWidth ?? self.baseWidth,
+          createdAt: self.createdAt,
+          geometry: self.geometry,
+        );
+    }
+  }
+}
+
 /// Where an asset is placed.
 extension AssetGeometry on AssetElement {
   InkBounds get bounds => InkBounds(

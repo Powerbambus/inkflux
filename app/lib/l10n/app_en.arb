@@ -980,6 +980,14 @@
   "@fingerDrawsHint": {
     "description": "Explains the finger switch."
   },
+  "shapeSnapLabel": "Snap to shapes",
+  "@shapeSnapLabel": {
+    "description": "Switch: holding the pen still at the end of a stroke turns it into a line, ellipse, rectangle or triangle."
+  },
+  "shapeSnapHint": "Hold the pen still at the end of a stroke to turn it into a clean shape. Keep holding and drag to resize it.",
+  "@shapeSnapHint": {
+    "description": "Explains the shape snap switch."
+  },
   "saveStateSaved": "Saved",
   "@saveStateSaved": {
     "description": "Shown when all changes are saved."
@@ -1268,6 +1276,14 @@
   "selectionDelete": "Delete selection",
   "@selectionDelete": {
     "description": "Button that deletes the selected ink."
+  },
+  "selectionStyle": "Color and width",
+  "@selectionStyle": {
+    "description": "Tooltip of the button that changes colour and width of the selected ink."
+  },
+  "selectionStyleTitle": "Color and width of the selection",
+  "@selectionStyleTitle": {
+    "description": "Title of the sheet that changes colour and width of the selected ink."
   },
   "selectionClear": "Clear selection",
   "@selectionClear": {

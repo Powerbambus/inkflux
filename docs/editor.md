@@ -88,6 +88,36 @@ ink keeps its place in the drawing order. A bar at the top shows the count and
 has Delete (also the Delete key) and Clear. Undo and redo end the selection.
 Only ink can be selected; text and images are not editable yet.
 
+## Shapes
+
+Holding the pen still for 0.35 s at the end of a stroke (it may wander 6 px)
+turns the stroke into the nearest line, ellipse, rectangle or triangle
+(`recognizeShape` in `inkflux_core`; the switch "Snap to shapes" in the pen
+settings turns it off). The recognizer resamples the stroke, accepts a line if
+it stays within 7 % of its chord, and otherwise fits an ellipse, a rectangle
+(smallest box over all turns) and a triangle (three extreme points) and takes
+the one with the smallest mean distance, if that is under 4.5 % of the
+diagonal. Nearly round ellipses become circles, nearly equal rectangles
+squares, angles within 4 degrees of an axis become exact. A tick of haptic
+feedback tells that it snapped. Moving the pen on resizes the shape: the handle
+nearest to the pen follows it (`dragShapeHandle`); lifting adds it as a
+`ShapeElement` in one step. A stroke that looks like nothing stays a stroke.
+A shape has no pressure and is drawn at its base width, so the shape gets the
+mean width the stroke was drawn with (pressure and taper of a ballpoint or
+fountain pen included; pencil and highlighter keep the pen width), and it
+looks as wide as the stroke did.
+
+The button "Color and width" of the selection bar changes colour and width of
+the selected strokes and shapes afterwards (`NoteEditor.changeInk`; a slider
+drag is one step). A highlighter keeps its transparency and its own range of
+widths.
+
+A single selected shape shows handles (the end points of a line, the vertices
+of a triangle, the eight box handles of an ellipse and a rectangle, turned
+with the shape). Dragging one reshapes it; the drag is one step
+(`NoteEditor.reshapeInk`). A circle or square keeps its proportions at a
+corner.
+
 ## Images
 
 The image button of the toolbar asks for a file (`FileExchange.pickImage`),
