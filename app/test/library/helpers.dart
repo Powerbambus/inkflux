@@ -68,6 +68,15 @@ class FakeFileExchange implements FileExchange {
     return pick;
   }
 
+  PickedNote? nextPdf;
+
+  @override
+  Future<PickedNote?> pickPdf() async {
+    final pick = nextPdf;
+    nextPdf = null;
+    return pick;
+  }
+
   PickedNote? nextImage;
 
   @override

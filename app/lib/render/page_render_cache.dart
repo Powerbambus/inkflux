@@ -51,7 +51,12 @@ class PageRenderCache extends ChangeNotifier {
     if (_disposed) return;
     // A failed image is drawn as a damaged-file placeholder: it is not in
     // the image map.
-    _pictures[index] = recordPageContent(content, _store.images, strings);
+    _pictures[index] = recordPageContent(
+      content,
+      _store.images,
+      strings,
+      failedImages: _store.failed,
+    );
     _pending.remove(index);
     notifyListeners();
   }

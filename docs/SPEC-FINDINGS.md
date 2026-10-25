@@ -493,6 +493,49 @@ The spec clips text at the box and says nothing about boxes that grow.
   smaller afterwards clips as the spec says.
 - Suggested fix: none needed.
 
+### F43. PDF pages in a note (Sections 9.3.2, 9.4.4)
+
+The spec shows how a placement of a PDF page is stored but not how a writer
+makes a note from a PDF.
+
+- Chosen: a PDF becomes one note page for each PDF page. The note page has the
+  size of the visible area of the PDF page (CropBox intersected with the
+  MediaBox, rotation applied; read with PDFium) in coord units, rounded from
+  points (1 pt is 35.28 coord units), a blank white background, and one
+  placement at 0, 0 with the size of the page. All placements share one file,
+  which is stored once. Adding the pages to an existing note works the same,
+  each page with the size of its PDF page.
+- Suggested fix: none needed; optionally describe this as the usual way.
+
+### F44. Encrypted PDFs (Section 9.2.3)
+
+A writer must not embed an encrypted PDF. The spec does not say how a writer
+finds out.
+
+- Chosen: the importer opens the file with PDFium without a password and
+  refuses it if the library says it is encrypted or needs a password (also
+  when it could be opened with an empty user password). The reader of the
+  model, which does not parse PDF, looks for `/Encrypt` in the file (see the
+  note in `mapping.dart`).
+- Suggested fix: say whether an PDF that opens without a password but has an
+  owner password counts as encrypted.
+
+### F45. Drawing PDF pages (Section 9.4.4)
+
+Section 9.4.4 defines which annotations are drawn and says that the page is
+drawn on opaque white and scaled to the placement.
+
+- Chosen: PDFium draws the page on white with its own rule for annotations
+  (the ones with an appearance; links and pop-ups are not drawn), without
+  form-filling. The Hidden and NoView flags and the use of `/AS` for states
+  are left to the library and are not checked against the rule of the spec.
+  A page is drawn at about 200 dpi (400 to 2400 pixels wide) and scaled by the
+  engine, so a page that is zoomed in a lot is soft. At most ten pages at
+  full size and 300 small ones for the thumbnails are kept in memory; a page
+  that is not drawn yet shows white paper.
+- Suggested fix: none; a conformance test file with annotations of each kind
+  would show where a library differs.
+
 ## Implementation notes (not spec findings)
 
 - ZIP64 reading is delegated to the `archive` package. Writing of ZIP64 (more

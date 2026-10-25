@@ -10,14 +10,18 @@ import 'render_strings.dart';
 
 /// Draws a placed asset in page coordinates (spec Section 9.4).
 ///
-/// [image] is the decoded image for a usable asset, or null if decoding is
-/// pending or failed; that case shows the damaged-file placeholder.
+/// [image] is the decoded image for a usable asset (for a PDF the picture of
+/// the page, which fills the placement, Section 9.4.4), or null if decoding
+/// is pending or failed; an image that is not there shows the damaged-file
+/// placeholder. A PDF page that is still being drawn shows white paper;
+/// [failed] says it could not be drawn at all.
 void paintAsset(
   ui.Canvas canvas,
   AssetElement a,
   ui.Image? image,
-  RenderStrings strings,
-) {
+  RenderStrings strings, {
+  bool failed = false,
+}) {
   final dst = ui.Rect.fromLTWH(
     a.x.toDouble(),
     a.y.toDouble(),
@@ -26,6 +30,27 @@ void paintAsset(
   );
   switch (a.status) {
     case AssetUsable():
+      if (a.kind == AssetKind.pdf) {
+        if (image != null) {
+          canvas.drawImageRect(
+            image,
+            ui.Rect.fromLTWH(
+              0,
+              0,
+              image.width.toDouble(),
+              image.height.toDouble(),
+            ),
+            dst,
+            ui.Paint()..filterQuality = ui.FilterQuality.medium,
+          );
+        } else if (failed) {
+          _placeholder(canvas, dst, strings.corruptAsset, error: true);
+        } else {
+          // Opaque white paper (Section 9.4.4) until the page is drawn.
+          canvas.drawRect(dst, ui.Paint()..color = const ui.Color(0xFFFFFFFF));
+        }
+        return;
+      }
       if (a.kind != AssetKind.image || image == null) {
         _placeholder(canvas, dst, strings.corruptAsset, error: true);
         return;

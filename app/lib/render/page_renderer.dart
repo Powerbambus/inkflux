@@ -22,8 +22,9 @@ import 'text_renderer.dart';
 ui.Picture recordPageContent(
   PageContent content,
   Map<String, ui.Image> images,
-  RenderStrings strings,
-) {
+  RenderStrings strings, {
+  Set<String> failedImages = const {},
+}) {
   final recorder = ui.PictureRecorder();
   final canvas = ui.Canvas(recorder);
   // SPEC-AMBIGUITY: Section 6.5 says readers SHOULD clip content to the page,
@@ -34,7 +35,13 @@ ui.Picture recordPageContent(
   );
   for (final layer in content.layers) {
     for (final a in layer.assets) {
-      paintAsset(canvas, a, images[a.assetPath], strings);
+      paintAsset(
+        canvas,
+        a,
+        images[a.renderKey],
+        strings,
+        failed: failedImages.contains(a.renderKey),
+      );
     }
     for (final t in layer.texts) {
       paintText(canvas, t);
@@ -81,6 +88,7 @@ void paintEditablePage(
   required double pixelInCoord,
   InkBounds? region,
   String? hiddenTextId,
+  Set<String> failedImages = const {},
 }) {
   final content = page.content;
   if (content == null) return;
@@ -113,7 +121,13 @@ void paintEditablePage(
   );
   for (final layer in page.layers) {
     for (final a in layer.assets) {
-      paintAsset(canvas, a, images[a.assetPath], strings);
+      paintAsset(
+        canvas,
+        a,
+        images[a.renderKey],
+        strings,
+        failed: failedImages.contains(a.renderKey),
+      );
     }
     for (final t in layer.texts) {
       // The text that is being edited is drawn by the editing field.

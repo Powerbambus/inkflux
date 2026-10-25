@@ -332,7 +332,9 @@ class _AssetChecker {
       () => _checkFile(a, kind, bytes),
     );
     if (file is AssetCorrupt) return file;
-    if (kind == AssetKind.pdf) return const AssetUnsupported();
+    // The file is intact; whether a page can be drawn is up to the renderer
+    // (the model does not parse PDF).
+    if (kind == AssetKind.pdf) return const AssetUsable();
 
     final size = file as ImageSize;
     final crop = a.crop;

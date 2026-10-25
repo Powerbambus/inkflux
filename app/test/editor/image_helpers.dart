@@ -26,3 +26,15 @@ Future<Uint8List> makePng(WidgetTester tester, int w, int h) async {
   });
   return bytes!;
 }
+
+/// Real asynchronous work (decoders, PDFium, files) only goes on while the
+/// test waits in real time, and the widgets only while it pumps: the two take
+/// turns.
+Future<void> settleAsync(WidgetTester tester, {int rounds = 12}) async {
+  for (var i = 0; i < rounds; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 40)),
+    );
+    await tester.pump();
+  }
+}

@@ -136,6 +136,31 @@ with the eight handles (it wraps again) or edited with the pencil button of
 the bar. A text is saved in the `text_objects` array of its page; entries the
 editor did not change are written back as they were, with all their keys.
 
+## PDF
+
+A PDF file can become a note, or its pages can be added to a note (Section
+9.2.2 and 9.4.4, F43 to F45). The library shows a PDF as a plain file; tapping
+it opens the import dialog of the design (title of the note, and whether the
+PDF stays or is moved into the note, which deletes the file after a question).
+A PDF that the import button picks goes through the same dialog, without the
+choice of moving. In the editor, "Insert PDF pages" in the menu asks for a
+PDF file and, after a question, adds one page for each PDF page after the
+page in view (one undo step).
+
+`lib/pdf/pdf_engine.dart` wraps PDFium (the `pdfrx` package): the number and
+sizes of the pages, and pictures of pages. Files that do not start with
+`%PDF-`, are encrypted, need a password or cannot be read are refused with a
+message. `NoteEditor.addPdfPages` makes the pages; a note from a PDF is a new
+empty note that gets the pages and loses its own page (`buildNoteFromPdf`),
+so it is saved like any other note. The PDF file is embedded once and
+referenced by every page.
+
+`ImageStore` draws PDF pages on demand: when a page comes into view, in the
+background, with a few kept at full size and small pictures for the
+thumbnails. In the tests the PDF library is found in the build directory
+(`.dart_tool/hooks_runner/shared/pdfium_dart`) or by the environment variable
+`INKFLUX_PDFIUM`; without it the PDF tests are skipped.
+
 ## Toolbar
 
 Round, icon-only tool buttons: Pen (the brush chosen last: Ballpoint,

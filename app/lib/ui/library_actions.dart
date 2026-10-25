@@ -10,20 +10,37 @@ import '../l10n/app_localizations.dart';
 import '../library/library_controller.dart';
 import 'dialogs.dart';
 import 'errors.dart';
+import 'pdf_import.dart';
 
 enum EntryAction { rename, move, export, delete }
 
-/// Opens a note in the viewer. A PDF file is only a plain file for now.
+/// Opens a note in the editor or viewer. A PDF file is made into a note.
 Future<void> openEntry(
   BuildContext context,
   LibraryController library,
   StorageEntry entry,
 ) async {
-  final l10n = AppLocalizations.of(context);
   if (entry.kind == EntryKind.pdf) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l10n.pdfNotImportable)));
+    // A PDF file of the library becomes a note.
+    final host = Navigator.of(context).context;
+    final read = await runStorageOp(
+      host,
+      () => library.storage.read(entry.path),
+      name: entry.name,
+    );
+    if (read == null || !host.mounted) return;
+    final path = await importPdfAsNote(
+      host,
+      library,
+      name: entry.name,
+      bytes: read.bytes,
+      entry: entry,
+    );
+    if (path == null || !host.mounted) return;
+    final created = await library.storage.stat(path);
+    if (created != null && host.mounted) {
+      await openEntry(host, library, created);
+    }
     return;
   }
   final read = await runStorageOp(

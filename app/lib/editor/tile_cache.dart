@@ -139,6 +139,8 @@ class PageTileCache extends ChangeNotifier {
     final page = editor.pages[index];
     final content = page.content;
     if (content == null) return;
+    // PDF pages are drawn when they come into view.
+    images.requestPdfPages([for (final l in page.layers) ...l.assets], page.id);
     final scale = tileScaleFor(pixelsPerCoord);
     final size = tileSize / scale;
     final x0 = math.max(0, (visible.left / size).floor());
@@ -341,6 +343,7 @@ class PageTileCache extends ChangeNotifier {
       pixelInCoord: 1 / key.scale,
       region: _rectOf(key),
       hiddenTextId: key.page == _hiddenPage ? _hiddenText : null,
+      failedImages: images.failed,
     );
     return _finish(recorder);
   }

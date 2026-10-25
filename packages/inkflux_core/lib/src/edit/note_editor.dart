@@ -383,6 +383,86 @@ class NoteEditor {
     return asset;
   }
 
+  /// Adds one page for each page of the PDF file [pdf], from index [at] on
+  /// (default: at the end), as one step. A page has the size given by the
+  /// entry of [pageSizes] (coord units; the visible area of the PDF page,
+  /// Section 9.4.4), a blank white background, and the PDF page placed on
+  /// all of it (Section 9.3.2: `pdf_page`, from 1). The file is embedded once,
+  /// whatever the number of pages. Returns the index of the first new page.
+  ///
+  /// The caller has checked the PDF (Section 9.2.3: it starts with `%PDF-`
+  /// and is not encrypted) and knows its page sizes.
+  int addPdfPages(
+    Uint8List pdf,
+    List<({int width, int height})> pageSizes, {
+    int? at,
+    DateTime? now,
+  }) {
+    _checkPagesChangeable();
+    if (pageSizes.isEmpty) throw ArgumentError('a PDF has at least one page');
+    if (pages.length + pageSizes.length > 99999) {
+      throw StateError('a note has at most 99999 pages');
+    }
+    final first = (at ?? pages.length).clamp(0, pages.length);
+    final path = assetPathFor(pdf, 'pdf');
+    final hash = sha256Hex(pdf);
+    if (!_inArchive.contains(path)) _addedBytes[path] = pdf;
+    _everReferenced.add(path);
+    final created = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    beginGroup('Add PDF');
+    try {
+      for (var i = 0; i < pageSizes.length; i++) {
+        final (:width, :height) = pageSizes[i];
+        if (width < 1 || height < 1) {
+          throw ArgumentError('page ${i + 1} of the PDF has no size');
+        }
+        final asset = AssetElement(
+          id: 'a00001',
+          hash: hash,
+          extension: 'pdf',
+          kind: AssetKind.pdf,
+          status: const AssetUsable(),
+          x: 0,
+          y: 0,
+          width: width,
+          height: height,
+          pdfPage: i + 1,
+          createdAt: created,
+        );
+        const background = PageBackground(
+          kind: BackgroundKind.blank,
+          surfaceColor: InkColor.white,
+        );
+        final page = EditablePage(
+          newMeta: {
+            'width': width,
+            'height': height,
+            'background': {'type': 'blank', 'color': '#FFFFFFFF'},
+            'text_objects': <Object?>[],
+            'assets': <Object?>[],
+          },
+          content: PageContent(
+            width: width,
+            height: height,
+            background: background,
+            layers: const [],
+          ),
+          readOnlyReason: null,
+          layers: [
+            EditableLayer(1, [asset], const [], const []),
+          ],
+        );
+        _applyStructure(AddPage(first + i, page));
+      }
+    } on Object {
+      // Nothing of a half-made import stays.
+      cancelGroup();
+      rethrow;
+    }
+    endGroup();
+    return first;
+  }
+
   /// The assets of [pageIndex] that contain ([x], [y]), top-most first.
   List<AssetElement> assetsAt(int pageIndex, double x, double y) {
     final hits = <AssetElement>[];

@@ -423,10 +423,6 @@
   "@moreActions": {
     "description": "Tooltip of the button that opens the menu of a card or of the editor."
   },
-  "pdfNotImportable": "Importing PDF files is not available yet.",
-  "@pdfNotImportable": {
-    "description": "Message shown when a PDF file is tapped."
-  },
   "backToFolder": "Back to {name}",
   "@backToFolder": {
     "description": "Tooltip of the back button on a phone.",
@@ -1294,28 +1290,154 @@
     "description": "Name of the tool that places and edits text boxes."
   },
   "textBold": "Bold",
-  "@textBold": {"description": "Button that makes text bold."},
+  "@textBold": {
+    "description": "Button that makes text bold."
+  },
   "textItalic": "Italic",
-  "@textItalic": {"description": "Button that makes text italic."},
+  "@textItalic": {
+    "description": "Button that makes text italic."
+  },
   "textUnderline": "Underline",
-  "@textUnderline": {"description": "Button that underlines text."},
+  "@textUnderline": {
+    "description": "Button that underlines text."
+  },
   "textStrikethrough": "Strikethrough",
-  "@textStrikethrough": {"description": "Button that strikes text through."},
+  "@textStrikethrough": {
+    "description": "Button that strikes text through."
+  },
   "textFontTooltip": "Font: {name}",
   "@textFontTooltip": {
     "description": "Button that changes the font family of the text; the name is the family now in use.",
-    "placeholders": {"name": {"type": "String"}}
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "fontSansSerif": "Sans serif",
-  "@fontSansSerif": {"description": "Name of the generic sans-serif font family."},
+  "@fontSansSerif": {
+    "description": "Name of the generic sans-serif font family."
+  },
   "fontSerif": "Serif",
-  "@fontSerif": {"description": "Name of the generic serif font family."},
+  "@fontSerif": {
+    "description": "Name of the generic serif font family."
+  },
   "fontMonospace": "Monospace",
-  "@fontMonospace": {"description": "Name of the generic monospace font family."},
+  "@fontMonospace": {
+    "description": "Name of the generic monospace font family."
+  },
   "textDelete": "Delete text",
-  "@textDelete": {"description": "Button that deletes the text box that is being edited."},
+  "@textDelete": {
+    "description": "Button that deletes the text box that is being edited."
+  },
   "textEdit": "Edit text",
-  "@textEdit": {"description": "Button that starts editing the selected text box."},
+  "@textEdit": {
+    "description": "Button that starts editing the selected text box."
+  },
+  "importPdfTitle": "Import PDF",
+  "@importPdfTitle": {
+    "description": "Title of the dialog that makes a note from a PDF file."
+  },
+  "importPdfMeta": "{pages} · {size}",
+  "@importPdfMeta": {
+    "description": "Under the file name in the PDF import dialog: the number of pages (as text) and the file size.",
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "importPdfNoteTitle": "Note title",
+  "@importPdfNoteTitle": {
+    "description": "Label of the field for the title of the note made from a PDF."
+  },
+  "importPdfSection": "The PDF itself",
+  "@importPdfSection": {
+    "description": "Heading of the choice of what happens to the PDF file."
+  },
+  "importPdfKeep": "Keep the original PDF",
+  "@importPdfKeep": {
+    "description": "Option: the PDF file stays where it is."
+  },
+  "importPdfKeepBody": "The note contains its own copy of the pages. The PDF stays where it is, so it exists twice.",
+  "@importPdfKeepBody": {
+    "description": "Explains the option that keeps the PDF file."
+  },
+  "importPdfMove": "Move the PDF into the note",
+  "@importPdfMove": {
+    "description": "Option: the PDF file is deleted after the note was made."
+  },
+  "importPdfMoveBody": "The note contains the PDF and nothing else is left. The original is deleted after you confirm.",
+  "@importPdfMoveBody": {
+    "description": "Explains the option that deletes the PDF file."
+  },
+  "importPdfInfo": "Your strokes are written into the note on top of the PDF pages. The PDF file itself is never changed.",
+  "@importPdfInfo": {
+    "description": "Note in the PDF import dialog."
+  },
+  "importPdfAction": "Import",
+  "@importPdfAction": {
+    "description": "Button that makes the note from the PDF."
+  },
+  "importPdfDeleteTitle": "Delete the original PDF?",
+  "@importPdfDeleteTitle": {
+    "description": "Question after the note was made, when the PDF is to be moved."
+  },
+  "importPdfDeleteBody": "“{name}” has been imported. The note keeps its own copy of the pages. The PDF file will be deleted.",
+  "@importPdfDeleteBody": {
+    "description": "Body of the question that asks whether to delete the PDF file.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importPdfDeleteAction": "Delete PDF",
+  "@importPdfDeleteAction": {
+    "description": "Button that deletes the original PDF file."
+  },
+  "pdfEncrypted": "This PDF is encrypted and cannot be imported.",
+  "@pdfEncrypted": {
+    "description": "Message when a PDF needs a password or is encrypted."
+  },
+  "pdfDamaged": "This PDF could not be read.",
+  "@pdfDamaged": {
+    "description": "Message when a PDF file is damaged."
+  },
+  "pdfNotAPdf": "This file is not a PDF.",
+  "@pdfNotAPdf": {
+    "description": "Message when a file does not start like a PDF."
+  },
+  "menuInsertPdf": "Insert PDF pages",
+  "@menuInsertPdf": {
+    "description": "Menu entry that adds the pages of a PDF file to the note."
+  },
+  "insertPdfTitle": "Insert PDF pages",
+  "@insertPdfTitle": {
+    "description": "Title of the dialog that adds PDF pages to the note."
+  },
+  "insertPdfBody": "{count, plural, =1{Add the page of “{name}” after page {at}?} other{Add the {count} pages of “{name}” after page {at}?}}",
+  "@insertPdfBody": {
+    "description": "Question before the pages of a PDF are added to the note.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      },
+      "at": {
+        "type": "int"
+      }
+    }
+  },
+  "insertPdfAction": "Insert",
+  "@insertPdfAction": {
+    "description": "Button that adds the PDF pages."
+  },
   "pageCannotBeCopied": "This page cannot be copied.",
   "@pageCannotBeCopied": {
     "description": "Message for an unreadable page."

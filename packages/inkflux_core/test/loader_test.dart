@@ -158,18 +158,13 @@ void main() {
       );
     });
 
-    test('a PDF the viewer cannot render is an unsupported format event', () {
+    test('an intact PDF is usable; drawing it is up to the renderer', () {
       final images = loadCorpus('synthetic-images.onf');
       final pdf = contentOf(images, 1).layers.single.assets.single;
       expect(pdf.kind, AssetKind.pdf);
-      expect(pdf.status, isA<AssetUnsupported>());
-      expect(
-        images.notices
-            .whereType<UnsupportedAssetFormatNotice>()
-            .single
-            .extension,
-        'pdf',
-      );
+      expect(pdf.status, isA<AssetUsable>());
+      expect(pdf.pdfPage, isNotNull);
+      expect(images.notices.whereType<UnsupportedAssetFormatNotice>(), isEmpty);
     });
 
     test('a valid file has no notices', () {

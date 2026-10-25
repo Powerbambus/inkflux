@@ -113,14 +113,31 @@ class PageThumbnails extends ChangeNotifier {
     if (content != null && editor.pages.any((p) => identical(p, page))) {
       final scale = width / content.width;
       final height = (content.height * scale).ceil();
+      final pdfs = [
+        for (final l in page.layers)
+          for (final a in l.assets)
+            if (a.kind == AssetKind.pdf) a,
+      ];
+      if (pdfs.isNotEmpty) {
+        images.requestPdfThumbnails(pdfs, page.id);
+        final have = images.forThumbnails;
+        if (pdfs.any(
+          (a) =>
+              !have.containsKey(a.renderKey) &&
+              !images.failed.contains(a.renderKey),
+        )) {
+          _waitingPdf.add(page);
+        }
+      }
       final recorder = ui.PictureRecorder();
       final canvas = ui.Canvas(recorder)..scale(scale);
       paintEditablePage(
         canvas,
         page,
-        images.images,
+        images.forThumbnails,
         strings,
         pixelInCoord: 1 / scale,
+        failedImages: images.failed,
       );
       final picture = recorder.endRecording();
       final image = picture.toImageSync(width, height);
@@ -131,6 +148,31 @@ class PageThumbnails extends ChangeNotifier {
       made++;
       notifyListeners();
     }
+    _schedule();
+  }
+
+  final _waitingPdf = Set<EditablePage>.identity();
+
+  /// A PDF page was drawn: the pictures of the pages that were waiting for
+  /// one are made again.
+  void refreshPdf() {
+    if (_waitingPdf.isEmpty || _disposed) return;
+    final have = images.forThumbnails;
+    final ready = [
+      for (final p in _waitingPdf)
+        if (p.layers.every(
+          (l) => l.assets.every(
+            (a) =>
+                a.kind != AssetKind.pdf ||
+                have.containsKey(a.renderKey) ||
+                images.failed.contains(a.renderKey),
+          ),
+        ))
+          p,
+    ];
+    if (ready.isEmpty) return;
+    _waitingPdf.removeAll(ready);
+    _wanted.addAll(ready);
     _schedule();
   }
 

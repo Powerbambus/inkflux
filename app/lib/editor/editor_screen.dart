@@ -20,6 +20,7 @@ import '../theme/ink_tokens.dart';
 import '../ui/dialogs.dart';
 import '../ui/errors.dart';
 import '../ui/ink_icon.dart';
+import '../ui/pdf_import.dart';
 import '../viewer/notices_screen.dart';
 import 'editor_session.dart';
 import 'image_import.dart';
@@ -107,6 +108,13 @@ class _EditorScreenState extends State<EditorScreen>
     final l10n = AppLocalizations.of(context);
     final images = ImageStore(
       document: widget.document,
+      addedBytes: _editor.assetBytes,
+      // A PDF page was drawn in the background.
+      onUpdated: () {
+        if (!mounted) return;
+        _tiles?.clear();
+        _thumbnails?.refreshPdf();
+      },
       onNotice: (n) {
         if (mounted) setState(() => _notices.add(n));
       },
@@ -134,7 +142,8 @@ class _EditorScreenState extends State<EditorScreen>
   Future<void> _decodeImages(ImageStore images) async {
     for (final page in _editor.pages) {
       final content = page.content;
-      if (content != null) await images.ensure(content, page.id);
+      // PDF pages are drawn when they come into view.
+      if (content != null) await images.ensure(content, page.id, pdf: false);
     }
     if (mounted) {
       _tiles?.clear();
@@ -415,6 +424,53 @@ class _EditorScreenState extends State<EditorScreen>
     if (ok != true || !mounted) return;
     _editor.removePages([index]);
     _goTo(index);
+  }
+
+  /// Asks for a PDF file and adds its pages after the page in view, one new
+  /// page for each PDF page.
+  Future<void> _insertPdf() async {
+    final l10n = AppLocalizations.of(context);
+    if (!_editor.canChangePages) return _tell(l10n.pagesCannotChange);
+    final exchange = ExchangeScope.maybeOf(context);
+    if (exchange == null) return;
+    final index = _currentIndex;
+    final Uint8List bytes;
+    final String name;
+    try {
+      final pick = await exchange.pickPdf();
+      if (pick == null) return;
+      name = pick.name;
+      bytes = await pick.read();
+    } on Exception {
+      if (mounted) _tell(l10n.importReadFailed);
+      return;
+    }
+    if (!mounted) return;
+    final info = await readPdfOrExplain(context, bytes);
+    if (info == null || !mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.insertPdfTitle),
+        content: Text(l10n.insertPdfBody(info.pageCount, name, index + 1)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const Key('insert-pdf-action'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.insertPdfAction),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    _finishEdit();
+    final at = math.min(index + 1, _editor.pages.length);
+    _editor.addPdfPages(bytes, info.pageSizes, at: at);
+    _goTo(at);
   }
 
   Future<void> _openOverview() async {
@@ -1220,6 +1276,8 @@ class _EditorScreenState extends State<EditorScreen>
                         _addPage();
                       case 'duplicate':
                         _duplicatePage();
+                      case 'pdf':
+                        unawaited(_insertPdf());
                       case 'delete':
                         unawaited(_deletePage());
                       case 'all':
@@ -1239,6 +1297,11 @@ class _EditorScreenState extends State<EditorScreen>
                     PopupMenuItem(
                       value: 'add',
                       child: _MenuRow(InkIcons.plus, l10n.addPage),
+                    ),
+                    PopupMenuItem(
+                      key: const Key('menu-insert-pdf'),
+                      value: 'pdf',
+                      child: _MenuRow(InkIcons.pages, l10n.menuInsertPdf),
                     ),
                     PopupMenuItem(
                       value: 'duplicate',
@@ -1438,7 +1501,13 @@ class _MenuRow extends StatelessWidget {
       children: [
         InkIcon(icon, size: 20, color: color),
         const SizedBox(width: 12),
-        Text(text, style: TextStyle(color: color)),
+        Flexible(
+          child: Text(
+            text,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: color),
+          ),
+        ),
       ],
     );
   }

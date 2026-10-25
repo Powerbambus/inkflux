@@ -460,6 +460,11 @@ final class AssetElement {
   /// Key of the asset file in [Document.assets].
   String get assetPath => 'assets/$hash.$extension';
 
+  /// Key of what is drawn for this placement: the file, and for a PDF the
+  /// page too (placements of one PDF file show different pages).
+  String get renderKey =>
+      kind == AssetKind.pdf ? '$assetPath#${pdfPage ?? 1}' : assetPath;
+
   /// A copy with another place, size or crop; [crop] null with [clearCrop]
   /// removes the crop. Everything else is kept.
   AssetElement copyWith({

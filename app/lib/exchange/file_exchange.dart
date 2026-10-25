@@ -51,6 +51,9 @@ abstract class FileExchange {
   /// Asks the user for one file; null if cancelled.
   Future<PickedNote?> pickNote();
 
+  /// Asks the user for one PDF file; null if cancelled.
+  Future<PickedNote?> pickPdf();
+
   /// Asks the user for one image file; null if cancelled. The content is
   /// checked after the pick, so a file of another kind may come back.
   Future<PickedNote?> pickImage();
@@ -97,9 +100,25 @@ class PlatformFileExchange implements FileExchange {
     final groups = Platform.isAndroid
         ? const <selector.XTypeGroup>[]
         : const [
-            selector.XTypeGroup(label: 'ONF', extensions: ['onf']),
+            selector.XTypeGroup(label: 'ONF, PDF', extensions: ['onf', 'pdf']),
           ];
     final file = await selector.openFile(acceptedTypeGroups: groups);
+    if (file == null) return null;
+    return PickedNote(name: file.name, read: file.readAsBytes);
+  }
+
+  @override
+  Future<PickedNote?> pickPdf() async {
+    final file = await selector.openFile(
+      acceptedTypeGroups: const [
+        selector.XTypeGroup(
+          label: 'PDF',
+          extensions: ['pdf'],
+          mimeTypes: ['application/pdf'],
+          uniformTypeIdentifiers: ['com.adobe.pdf'],
+        ),
+      ],
+    );
     if (file == null) return null;
     return PickedNote(name: file.name, read: file.readAsBytes);
   }

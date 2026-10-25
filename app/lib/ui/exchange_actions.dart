@@ -11,7 +11,9 @@ import '../l10n/app_localizations.dart';
 import '../library/library_controller.dart';
 import 'dialogs.dart';
 import 'errors.dart';
+import '../pdf/pdf_engine.dart';
 import 'library_actions.dart';
+import 'pdf_import.dart';
 
 /// Picks one file and imports it into the current folder.
 Future<void> importFlow(BuildContext context, LibraryController library) async {
@@ -28,6 +30,22 @@ Future<void> importFlow(BuildContext context, LibraryController library) async {
   if (picked == null || !context.mounted) return;
   final bytes = await _read(context, picked.read);
   if (bytes == null || !context.mounted) return;
+  if (looksLikePdf(bytes)) {
+    // A PDF becomes a note.
+    final host = Navigator.of(context).context;
+    final path = await importPdfAsNote(
+      host,
+      library,
+      name: picked.name,
+      bytes: bytes,
+    );
+    if (path == null || !host.mounted) return;
+    final created = await library.storage.stat(path);
+    if (created != null && host.mounted) {
+      await openEntry(host, library, created);
+    }
+    return;
+  }
   await importBytes(context, library, name: picked.name, bytes: bytes);
 }
 
