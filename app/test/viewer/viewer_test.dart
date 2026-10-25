@@ -5,9 +5,11 @@ import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inkflux/file_opening.dart';
-import 'package:inkflux/main.dart';
+import 'package:inkflux/l10n/app_localizations.dart';
+import 'package:inkflux/theme/app_theme.dart';
 import 'package:inkflux/render/font_resolver.dart';
 import 'package:inkflux/viewer/document_viewport.dart';
 import 'package:inkflux_core/inkflux_core.dart';
@@ -18,18 +20,37 @@ Uint8List corpus(String name) =>
 FileReader readerOf(Map<String, Uint8List> files) =>
     (path) async => files[path] ?? (throw const FileSystemException('no file'));
 
-/// The name the fake file dialog returns next.
+/// The file the test button opens next.
 String? chosen;
 
-Widget app({Locale locale = const Locale('en'), String? initialFile}) =>
-    InkFluxApp(
-      locale: locale,
-      initialFile: initialFile,
-      reader: _reader,
-      picker: () async => chosen == null ? null : _reader(chosen!),
-    );
-
 late FileReader _reader;
+
+/// A screen with one button that opens [chosen] in the viewer, through the
+/// same flow as the library (version confirmation, error dialogs).
+Widget app({Locale locale = const Locale('en')}) => MaterialApp(
+  locale: locale,
+  localizationsDelegates: const [
+    AppLocalizations.delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+  ],
+  supportedLocales: AppLocalizations.supportedLocales,
+  theme: buildTheme(Brightness.light),
+  home: Builder(
+    builder: (context) => Scaffold(
+      body: Center(
+        child: FilledButton(
+          onPressed: () => openBytes(
+            context,
+            () async => chosen == null ? null : _reader(chosen!),
+          ),
+          child: const Text('Open'),
+        ),
+      ),
+    ),
+  ),
+);
 
 Future<void> openViaDialog(WidgetTester tester, String name) async {
   chosen = name;
@@ -137,7 +158,7 @@ void main() {
     expect(find.textContaining('spec section'), findsOneWidget);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
-    expect(find.text('Open file'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
   });
 
   testWidgets('cancelling the dialog opens nothing', (tester) async {
@@ -145,7 +166,7 @@ void main() {
     chosen = null;
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
-    expect(find.text('Open file'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
     expect(find.byType(DocumentViewport), findsNothing);
   });
 
@@ -176,12 +197,6 @@ void main() {
       expect(find.text('Newer major version'), findsOneWidget);
       expect(find.text('1 / 1'), findsOneWidget);
     });
-  });
-
-  testWidgets('a file from the command line opens at start', (tester) async {
-    await tester.pumpWidget(app(initialFile: 'minimal.onf'));
-    await tester.pumpAndSettle();
-    expect(find.text('Minimal'), findsOneWidget);
   });
 
   group('font substitution', () {

@@ -152,6 +152,7 @@ OnfDocument fullDocument() {
 }
 
 void main() {
+  summaryTests();
   group('write and read', () {
     test('full document round trip is equal', () {
       final doc = fullDocument();
@@ -1160,4 +1161,45 @@ String noise(int length) {
     for (var i = 0; i < length; i++)
       33 + (x = (x * 1103515245 + 12345) & 0x7FFFFFFF) % 90,
   ]);
+}
+
+void summaryTests() {
+  group('readOnfSummary', () {
+    test('reads title, page count, times and the thumbnail', () {
+      final bytes = File('../../testdata/onf/synthetic-asset.onf')
+          .readAsBytesSync();
+      final s = readOnfSummary(bytes);
+      expect(s.title, 'With image');
+      expect(s.pageCount, 1);
+      expect(s.createdAt.isUtc, isTrue);
+      expect(s.thumbnail, isNotNull);
+    });
+
+    test('a note without thumbnail has none', () {
+      final bytes = File('../../testdata/onf/synthetic-vectors.onf')
+          .readAsBytesSync();
+      final s = readOnfSummary(bytes);
+      expect(s.pageCount, 2);
+      expect(s.thumbnail, isNull);
+    });
+
+    test('does not read pages: a broken page does not matter', () {
+      final bytes = File('../../testdata/onf/synthetic-faulty-pages.onf')
+          .readAsBytesSync();
+      expect(readOnfSummary(bytes).pageCount, 5);
+    });
+
+    test('a newer major version still gives a summary', () {
+      final bytes = File('../../testdata/onf/synthetic-newer-major.onf')
+          .readAsBytesSync();
+      expect(readOnfSummary(bytes).pageCount, 1);
+    });
+
+    test('garbage is a file-level error', () {
+      expect(
+        () => readOnfSummary(Uint8List.fromList(List.filled(50, 3))),
+        throwsA(isA<OnfFormatException>()),
+      );
+    });
+  });
 }

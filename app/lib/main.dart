@@ -2,41 +2,58 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:path_provider/path_provider.dart';
 
+import 'app_root.dart';
 import 'file_opening.dart';
 import 'l10n/app_localizations.dart';
-import 'home_screen.dart';
+import 'settings/app_settings.dart';
+import 'settings/folder_service.dart';
+import 'theme/app_theme.dart';
 
-void main(List<String> args) {
-  // A file passed on the command line is opened at start.
-  runApp(InkFluxApp(initialFile: args.isEmpty ? null : args.first));
+Future<void> main(List<String> args) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final support = await getApplicationSupportDirectory();
+  runApp(
+    InkFluxApp(
+      settingsStore: FileSettingsStore('${support.path}/settings.json'),
+      // A file passed on the command line is opened at start.
+      initialFile: args.isEmpty ? null : args.first,
+    ),
+  );
 }
 
 class InkFluxApp extends StatelessWidget {
   const InkFluxApp({
     super.key,
+    required this.settingsStore,
+    this.folders = const PlatformFolderService(),
+    this.storageFactory = openLocalFolder,
     this.locale,
+    this.themeMode = ThemeMode.system,
     this.initialFile,
     this.reader = readFileFromDisk,
-    this.picker = pickFileWithDialog,
+    this.now,
   });
 
-  /// A file to open at start.
-  final String? initialFile;
-
-  /// Reads file bytes; replaced in tests.
-  final FileReader reader;
-
-  /// Shows the file dialog; replaced in tests.
-  final FilePicker picker;
+  final SettingsStore settingsStore;
+  final FolderService folders;
+  final StorageFactory storageFactory;
 
   /// Overrides the system language; used by tests.
   final Locale? locale;
+
+  /// The theme follows the system unless a test says otherwise.
+  final ThemeMode themeMode;
+  final String? initialFile;
+  final FileReader reader;
+  final DateTime Function()? now;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       onGenerateTitle: (context) => AppLocalizations.of(context).appName,
+      debugShowCheckedModeBanner: false,
       locale: locale,
       localizationsDelegates: const [
         AppLocalizations.delegate,
@@ -46,13 +63,16 @@ class InkFluxApp extends StatelessWidget {
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       localeListResolutionCallback: _resolveLocale,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
-      ),
-      home: HomeScreen(
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
+      themeMode: themeMode,
+      home: AppRoot(
+        settingsStore: settingsStore,
+        folders: folders,
+        storageFactory: storageFactory,
         initialFile: initialFile,
         reader: reader,
-        picker: picker,
+        now: now,
       ),
     );
   }

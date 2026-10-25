@@ -100,6 +100,60 @@ class OnfReadResult {
   bool get hasPageErrors => unreadablePageIds.isNotEmpty;
 }
 
+/// What a library view needs from a note without reading its pages.
+class OnfSummary {
+  const OnfSummary({
+    required this.title,
+    required this.pageCount,
+    required this.createdAt,
+    required this.modifiedAt,
+    this.thumbnail,
+  });
+
+  final String title;
+  final int pageCount;
+  final DateTime createdAt;
+  final DateTime modifiedAt;
+
+  /// The bytes of `thumbnail.png` if the file has one and it starts like a
+  /// PNG image; the caller decodes it as untrusted input (Section 12.4.2).
+  final Uint8List? thumbnail;
+}
+
+/// Reads the manifest and the thumbnail of an ONF file, not its pages.
+///
+/// Throws [OnfFormatException] for a damaged container or manifest
+/// (Section 12.3.1, file-level errors). A page that would be unreadable is
+/// not detected here. A newer MAJOR version is not an error here: the summary
+/// of the fields this version knows is returned, and opening the note asks
+/// for confirmation.
+OnfSummary readOnfSummary(
+  Uint8List bytes, {
+  OnfLimits limits = const OnfLimits(),
+}) {
+  final container = OnfContainer.open(bytes, limits: limits);
+  if (!container.hasFile('manifest.json')) {
+    throw OnfFormatException.file('6.1', 'manifest.json is missing');
+  }
+  final manifest = _readManifest(container.read('manifest.json'));
+  Uint8List? thumbnail;
+  if (container.hasFile('thumbnail.png')) {
+    final t = container.read('thumbnail.png');
+    const png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    if (t.length >= 8 &&
+        List.generate(8, (i) => t[i] == png[i]).every((b) => b)) {
+      thumbnail = t;
+    }
+  }
+  return OnfSummary(
+    title: manifest.title,
+    pageCount: manifest.pages.length,
+    createdAt: manifest.createdAt,
+    modifiedAt: manifest.modifiedAt,
+    thumbnail: thumbnail,
+  );
+}
+
 final _pageIdPattern = RegExp(r'^p[0-9]{5}$');
 final _versionPattern = RegExp(r'^[0-9]+\.[0-9]+\.[0-9]+$');
 final _timePattern = RegExp(

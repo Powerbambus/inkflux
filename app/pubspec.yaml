@@ -15,6 +15,9 @@ dependencies:
     sdk: flutter
   intl: ^0.20.2
   inkflux_core: ^0.1.0
+  inkflux_storage: ^0.1.0
+  onf_format: ^0.1.0
+  path_provider: ^2.1.6
   file_selector: ^1.1.0
 
 dev_dependencies:

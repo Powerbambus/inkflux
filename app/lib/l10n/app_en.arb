@@ -4,21 +4,33 @@
   "@appName": {
     "description": "The name of the application, shown in the title bar."
   },
-  "openFile": "Open file",
-  "@openFile": {
-    "description": "Label of the button that opens a note file."
-  },
   "cancel": "Cancel",
   "@cancel": {
     "description": "Button that closes a dialog without doing anything."
   },
-  "openAnyway": "Open anyway",
-  "@openAnyway": {
-    "description": "Button that confirms opening a file with a newer format version."
-  },
   "close": "Close",
   "@close": {
     "description": "Button that closes a message."
+  },
+  "create": "Create",
+  "@create": {
+    "description": "Button that creates the new note."
+  },
+  "change": "Change",
+  "@change": {
+    "description": "Button that changes the location of a new note."
+  },
+  "continueLabel": "Continue",
+  "@continueLabel": {
+    "description": "Button that continues to the next step."
+  },
+  "retry": "Try again",
+  "@retry": {
+    "description": "Button that repeats a failed action."
+  },
+  "openAnyway": "Open anyway",
+  "@openAnyway": {
+    "description": "Button that confirms opening a file with a newer format version."
   },
   "newerVersionTitle": "Newer file version",
   "@newerVersionTitle": {
@@ -224,5 +236,598 @@
   "placeholderPdfNotSupported": "PDF pages are not supported yet",
   "@placeholderPdfNotSupported": {
     "description": "Marker on the place of a PDF page."
+  },
+  "onboardingTitle": "Where should your notes live?",
+  "@onboardingTitle": {
+    "description": "Title of the first-run screen."
+  },
+  "onboardingBody": "InkFlux stores notes as plain .onf files. Pick one place. You can change it later in Settings.",
+  "@onboardingBody": {
+    "description": "Text of the first-run screen."
+  },
+  "storageNextcloud": "Nextcloud",
+  "@storageNextcloud": {
+    "description": "Name of the Nextcloud storage option."
+  },
+  "storageNextcloudDesc": "Notes sit in your own Nextcloud, in any folder, next to your other files. Works offline and syncs when you are back online.",
+  "@storageNextcloudDesc": {
+    "description": "Description of the Nextcloud option."
+  },
+  "comingLater": "Coming later",
+  "@comingLater": {
+    "description": "Badge on a storage option that is not available yet."
+  },
+  "storageDevice": "On this device",
+  "@storageDevice": {
+    "description": "Name of the local storage option."
+  },
+  "storageDeviceDesc": "Notes are normal files in a folder you choose. Nothing leaves this device unless you sync the folder yourself.",
+  "@storageDeviceDesc": {
+    "description": "Description of the local storage option on the first-run screen."
+  },
+  "chooseFolderTitle": "Choose the folder for your notes",
+  "@chooseFolderTitle": {
+    "description": "Title of the system folder dialog."
+  },
+  "storageUnavailableTitle": "The notes folder is not available",
+  "@storageUnavailableTitle": {
+    "description": "Title shown when the stored folder cannot be opened."
+  },
+  "storageUnavailableBody": "{path} could not be opened. It may have been moved, deleted or disconnected.",
+  "@storageUnavailableBody": {
+    "description": "Text shown when the stored folder cannot be opened.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "chooseAnotherFolder": "Choose another folder",
+  "@chooseAnotherFolder": {
+    "description": "Button on the screen shown when the notes folder is not available."
+  },
+  "libraryNewNote": "New note",
+  "@libraryNewNote": {
+    "description": "Button that creates a note."
+  },
+  "libraryNewFolder": "New folder",
+  "@libraryNewFolder": {
+    "description": "Button that creates a folder."
+  },
+  "libraryFoldersTab": "Folders",
+  "@libraryFoldersTab": {
+    "description": "Label of the folders tab in the bottom navigation."
+  },
+  "librarySettingsTab": "Settings",
+  "@librarySettingsTab": {
+    "description": "Label of the settings tab and button."
+  },
+  "sectionFolders": "Folders",
+  "@sectionFolders": {
+    "description": "Heading above the folders of the current folder."
+  },
+  "sectionNotes": "Notes and files in this folder",
+  "@sectionNotes": {
+    "description": "Heading above the notes of the current folder."
+  },
+  "libraryEmptyTitle": "Nothing here yet",
+  "@libraryEmptyTitle": {
+    "description": "Title shown for an empty folder."
+  },
+  "libraryEmptyBody": "Create a note or a folder, or put files into this folder with another app.",
+  "@libraryEmptyBody": {
+    "description": "Text shown for an empty folder."
+  },
+  "notesCount": "{count, plural, =0{no notes} =1{1 note} other{{count} notes}}",
+  "@notesCount": {
+    "description": "Number of notes in a folder.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pdfsCount": "{count, plural, =1{1 PDF} other{{count} PDFs}}",
+  "@pdfsCount": {
+    "description": "Number of PDF files in a folder.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesAndPdfs": "{notes} · {pdfs}",
+  "@notesAndPdfs": {
+    "description": "Counts of notes and PDFs in a folder card.",
+    "placeholders": {
+      "notes": {
+        "type": "String"
+      },
+      "pdfs": {
+        "type": "String"
+      }
+    }
+  },
+  "pagesCount": "{count, plural, =1{1 page} other{{count} pages}}",
+  "@pagesCount": {
+    "description": "Number of pages of a note.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noteMeta": "{pages} · {when}",
+  "@noteMeta": {
+    "description": "Page count and date under a note card.",
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "whenOnly": "{when}",
+  "@whenOnly": {
+    "description": "Only the date under a card that has no page count.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfFileMeta": "PDF file · {when}",
+  "@pdfFileMeta": {
+    "description": "Text under a PDF file card.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "dateToday": "Today",
+  "@dateToday": {
+    "description": "Relative date."
+  },
+  "dateYesterday": "Yesterday",
+  "@dateYesterday": {
+    "description": "Relative date."
+  },
+  "sortModified": "Sort: Modified",
+  "@sortModified": {
+    "description": "Sort button, sorted by modification time."
+  },
+  "sortName": "Sort: Name",
+  "@sortName": {
+    "description": "Sort button, sorted by name."
+  },
+  "dragHint": "Drag a note or folder onto a folder to move it.",
+  "@dragHint": {
+    "description": "Hint at the bottom of the library on large screens."
+  },
+  "menuRename": "Rename",
+  "@menuRename": {
+    "description": "Menu entry."
+  },
+  "menuMove": "Move",
+  "@menuMove": {
+    "description": "Menu entry."
+  },
+  "menuDelete": "Delete",
+  "@menuDelete": {
+    "description": "Menu entry."
+  },
+  "moreActions": "More actions",
+  "@moreActions": {
+    "description": "Tooltip of the button that opens the menu of a card."
+  },
+  "pdfNotImportable": "Importing PDF files is not available yet.",
+  "@pdfNotImportable": {
+    "description": "Message shown when a PDF file is tapped."
+  },
+  "backToFolder": "Back to {name}",
+  "@backToFolder": {
+    "description": "Tooltip of the back button on a phone.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "loadingFolder": "Loading …",
+  "@loadingFolder": {
+    "description": "Shown while a folder is loaded."
+  },
+  "folderLoadFailed": "This folder could not be loaded.",
+  "@folderLoadFailed": {
+    "description": "Shown when listing a folder fails."
+  },
+  "renameTitle": "Rename “{name}”",
+  "@renameTitle": {
+    "description": "Title of the rename dialog.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "renameLabel": "Name",
+  "@renameLabel": {
+    "description": "Label of the name field."
+  },
+  "rename": "Rename",
+  "@rename": {
+    "description": "Button that confirms renaming."
+  },
+  "newFolderTitle": "New folder",
+  "@newFolderTitle": {
+    "description": "Title of the new folder dialog."
+  },
+  "newFolderLabel": "Folder name",
+  "@newFolderLabel": {
+    "description": "Label of the folder name field."
+  },
+  "deleteNoteTitle": "Delete “{name}”?",
+  "@deleteNoteTitle": {
+    "description": "Title of the delete confirmation.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteNoteBody": "The file is removed from the folder. This cannot be undone.",
+  "@deleteNoteBody": {
+    "description": "Text of the delete confirmation for a file."
+  },
+  "deleteFolderBody": "The folder and everything in it are removed. This cannot be undone.",
+  "@deleteFolderBody": {
+    "description": "Text of the delete confirmation for a folder with content."
+  },
+  "deleteFolderEmptyBody": "The empty folder is removed.",
+  "@deleteFolderEmptyBody": {
+    "description": "Text of the delete confirmation for an empty folder."
+  },
+  "deleteConfirm": "Delete",
+  "@deleteConfirm": {
+    "description": "Button that confirms deleting."
+  },
+  "moveTitle": "Move “{name}”",
+  "@moveTitle": {
+    "description": "Title of the folder picker when moving.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chooseFolderDialogTitle": "Choose folder",
+  "@chooseFolderDialogTitle": {
+    "description": "Title of the folder picker for a new note."
+  },
+  "moveUp": "Up to {name}",
+  "@moveUp": {
+    "description": "Row that goes to the parent folder in the folder picker.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "moveNoFolders": "No folders here",
+  "@moveNoFolders": {
+    "description": "Shown in the folder picker when there are no subfolders."
+  },
+  "moveInfo": "“{name}” will be moved to {path}.",
+  "@moveInfo": {
+    "description": "Information in the folder picker when moving.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "moveHere": "Move here",
+  "@moveHere": {
+    "description": "Button that confirms the destination."
+  },
+  "chooseHere": "Choose this folder",
+  "@chooseHere": {
+    "description": "Button that confirms the folder for a new note."
+  },
+  "newFolderHere": "New folder here",
+  "@newFolderHere": {
+    "description": "Button in the folder picker."
+  },
+  "newNoteTitle": "New note",
+  "@newNoteTitle": {
+    "description": "Title of the new note dialog."
+  },
+  "fieldTitle": "Title",
+  "@fieldTitle": {
+    "description": "Label of the title field."
+  },
+  "defaultNoteTitle": "Untitled note",
+  "@defaultNoteTitle": {
+    "description": "Suggested title of a new note."
+  },
+  "paperLabel": "Paper",
+  "@paperLabel": {
+    "description": "Heading of the paper choice."
+  },
+  "paperBlank": "Blank",
+  "@paperBlank": {
+    "description": "Paper type."
+  },
+  "paperDots": "Dots",
+  "@paperDots": {
+    "description": "Paper type."
+  },
+  "paperGrid": "Grid",
+  "@paperGrid": {
+    "description": "Paper type."
+  },
+  "paperRuled": "Ruled",
+  "@paperRuled": {
+    "description": "Paper type."
+  },
+  "sizeLabel": "Size",
+  "@sizeLabel": {
+    "description": "Heading of the size choice."
+  },
+  "sizeHelp": "A3 to A7, Letter, Legal or custom",
+  "@sizeHelp": {
+    "description": "Hint under the size choice."
+  },
+  "sizeCustom": "Custom",
+  "@sizeCustom": {
+    "description": "Entry of the size choice."
+  },
+  "customWidth": "Width (mm)",
+  "@customWidth": {
+    "description": "Label of the custom width field."
+  },
+  "customHeight": "Height (mm)",
+  "@customHeight": {
+    "description": "Label of the custom height field."
+  },
+  "customRange": "Enter a size between {min} and {max} mm.",
+  "@customRange": {
+    "description": "Error for a custom size that is out of range.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "orientationLabel": "Orientation",
+  "@orientationLabel": {
+    "description": "Heading of the orientation choice."
+  },
+  "portrait": "Portrait",
+  "@portrait": {
+    "description": "Orientation."
+  },
+  "landscape": "Landscape",
+  "@landscape": {
+    "description": "Orientation."
+  },
+  "orientationFixed": "Fixed once the note exists",
+  "@orientationFixed": {
+    "description": "Hint under the orientation choice."
+  },
+  "paperColorLabel": "Paper color",
+  "@paperColorLabel": {
+    "description": "Heading of the paper color choice."
+  },
+  "paperColorAuto": "Auto",
+  "@paperColorAuto": {
+    "description": "Paper color: follow the app theme."
+  },
+  "paperColorLight": "Light",
+  "@paperColorLight": {
+    "description": "Paper color."
+  },
+  "paperColorDark": "Dark",
+  "@paperColorDark": {
+    "description": "Paper color."
+  },
+  "paperColorHelp": "How this app shows the paper; the file keeps its own colors",
+  "@paperColorHelp": {
+    "description": "Hint under the paper color choice."
+  },
+  "locationLabel": "Location",
+  "@locationLabel": {
+    "description": "Heading of the location."
+  },
+  "savedAs": "Saved as {path}, next to your other files.",
+  "@savedAs": {
+    "description": "Hint under the location.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "Title of the settings screen."
+  },
+  "settingsStorageSync": "Storage & sync",
+  "@settingsStorageSync": {
+    "description": "Settings section."
+  },
+  "settingsAbout": "About",
+  "@settingsAbout": {
+    "description": "Settings section."
+  },
+  "settingsStorageTitle": "Storage & sync",
+  "@settingsStorageTitle": {
+    "description": "Heading of the storage settings."
+  },
+  "settingsStorageIntro": "Choose where your notes live. One place at a time, so they never fight over the same files.",
+  "@settingsStorageIntro": {
+    "description": "Introduction of the storage settings."
+  },
+  "settingsStorageLabel": "Storage",
+  "@settingsStorageLabel": {
+    "description": "Heading of the storage choice."
+  },
+  "settingsFolderLabel": "Folder",
+  "@settingsFolderLabel": {
+    "description": "Heading of the folder options."
+  },
+  "changeFolder": "Change folder",
+  "@changeFolder": {
+    "description": "Button that chooses another notes folder."
+  },
+  "folderStats": "{notes} · {size}",
+  "@folderStats": {
+    "description": "Notes and size of the notes folder.",
+    "placeholders": {
+      "notes": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "folderStatsLoading": "Counting …",
+  "@folderStatsLoading": {
+    "description": "Shown while the notes folder is measured."
+  },
+  "watchFolder": "Watch the folder for changes",
+  "@watchFolder": {
+    "description": "Setting."
+  },
+  "watchFolderDesc": "Pick up notes that another app moved, renamed or synced into this folder",
+  "@watchFolderDesc": {
+    "description": "Setting description."
+  },
+  "showPdfs": "Show PDF files from this folder",
+  "@showPdfs": {
+    "description": "Setting."
+  },
+  "showPdfsDesc": "PDF files are listed as plain files; importing them comes later",
+  "@showPdfsDesc": {
+    "description": "Setting description."
+  },
+  "syncWarning": "InkFlux does not sync this folder itself. If you use Syncthing or the Nextcloud app on it, do not also switch InkFlux to Nextcloud mode for the same notes, or the two would fight over the files.",
+  "@syncWarning": {
+    "description": "Information in the storage settings."
+  },
+  "androidPrivateFolder": "On Android, notes are kept in the app's own folder for now. Choosing another folder comes later.",
+  "@androidPrivateFolder": {
+    "description": "Information on Android."
+  },
+  "folderChangedTitle": "Use this folder?",
+  "@folderChangedTitle": {
+    "description": "Title of the confirmation when the notes folder is changed."
+  },
+  "folderChangedBody": "InkFlux will show the notes in {path}. Your files are not moved or changed.",
+  "@folderChangedBody": {
+    "description": "Text of the confirmation when the notes folder is changed.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "useFolder": "Use folder",
+  "@useFolder": {
+    "description": "Button that confirms the new notes folder."
+  },
+  "aboutVersion": "Version {version}",
+  "@aboutVersion": {
+    "description": "Version line on the About screen.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutLicense": "InkFlux is free software. It is licensed under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later).",
+  "@aboutLicense": {
+    "description": "License text on the About screen."
+  },
+  "aboutSource": "Source code",
+  "@aboutSource": {
+    "description": "Heading of the source code link."
+  },
+  "aboutCopyLink": "Copy link",
+  "@aboutCopyLink": {
+    "description": "Button that copies the source code link."
+  },
+  "aboutLinkCopied": "Link copied",
+  "@aboutLinkCopied": {
+    "description": "Message after copying the link."
+  },
+  "aboutThirdParty": "Open-source licenses",
+  "@aboutThirdParty": {
+    "description": "Button that shows the licenses of the libraries."
+  },
+  "errorTitle": "That did not work",
+  "@errorTitle": {
+    "description": "Title of an error dialog."
+  },
+  "errorNoSpace": "There is not enough space on this device. Free up space and try again.",
+  "@errorNoSpace": {
+    "description": "Error: storage is full."
+  },
+  "errorPermission": "InkFlux is not allowed to do this in this folder.",
+  "@errorPermission": {
+    "description": "Error: permission denied."
+  },
+  "errorUnavailable": "The folder is not available right now. Check that it is connected and try again.",
+  "@errorUnavailable": {
+    "description": "Error: storage unavailable."
+  },
+  "errorOffline": "The storage cannot be reached. Check the connection and try again.",
+  "@errorOffline": {
+    "description": "Error: offline."
+  },
+  "errorConflict": "“{name}” was changed by another program. Nothing was overwritten.",
+  "@errorConflict": {
+    "description": "Error: write conflict.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "errorExists": "A file or folder called “{name}” already exists here. Nothing was replaced. Choose another name.",
+  "@errorExists": {
+    "description": "Error: the name is taken.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "errorNotFound": "“{name}” no longer exists. The list was updated.",
+  "@errorNotFound": {
+    "description": "Error: not found.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "errorInvalid": "This name or location is not valid here.",
+  "@errorInvalid": {
+    "description": "Error: invalid path."
+  },
+  "errorNotEmpty": "The folder is not empty.",
+  "@errorNotEmpty": {
+    "description": "Error: folder not empty."
   }
 }

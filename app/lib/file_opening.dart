@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:file_selector/file_selector.dart' as selector;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:inkflux_core/inkflux_core.dart';
 
@@ -15,23 +14,6 @@ import 'viewer/viewer_screen.dart';
 typedef FileReader = Future<Uint8List> Function(String path);
 
 Future<Uint8List> readFileFromDisk(String path) => File(path).readAsBytes();
-
-/// Lets the user choose a file and returns its bytes, or null if they
-/// cancelled. Replaced in tests.
-typedef FilePicker = Future<Uint8List?> Function();
-
-/// The system file dialog.
-Future<Uint8List?> pickFileWithDialog() async {
-  // Android knows no type for `.onf`, so a filter by extension would hide
-  // every file there; all files are offered.
-  final groups = defaultTargetPlatform == TargetPlatform.android
-      ? const <selector.XTypeGroup>[]
-      : const [
-          selector.XTypeGroup(label: 'ONF', extensions: ['onf']),
-        ];
-  final file = await selector.openFile(acceptedTypeGroups: groups);
-  return file?.readAsBytes();
-}
 
 /// Opens the ONF file at [path] in the viewer.
 Future<void> openFile(

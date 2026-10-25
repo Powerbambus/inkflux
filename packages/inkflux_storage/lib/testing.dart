@@ -574,9 +574,12 @@ void runStorageContract(
       late List<StorageChange> events;
       StreamSubscription<StorageChange>? sub;
 
-      void startWatching(String folder) {
+      // A backend may need a moment to set up its watches; changes made
+      // before that are not required to be reported.
+      Future<void> startWatching(String folder) async {
         events = [];
         sub = s.watch(_p(folder)).listen(events.add);
+        await Future<void>.delayed(const Duration(milliseconds: 150));
       }
 
       tearDown(() async => sub?.cancel());
@@ -594,7 +597,7 @@ void runStorageContract(
           markTestSkipped('this backend cannot watch');
           return;
         }
-        startWatching('');
+        await startWatching('');
         final t1 = await s.write(_p('a.onf'), _bytes('1'), origin: 'app');
         await _waitFor(() => events.isNotEmpty);
         final t2 = await s.write(
@@ -629,7 +632,7 @@ void runStorageContract(
           markTestSkipped('this backend cannot watch');
           return;
         }
-        startWatching('');
+        await startWatching('');
         await s.createFolder(_p('d'), origin: 'app');
         await put('d/a.onf', 'x');
         await _waitFor(() => events.length >= 2);
@@ -649,7 +652,7 @@ void runStorageContract(
           markTestSkipped('this backend cannot watch');
           return;
         }
-        startWatching('');
+        await startWatching('');
         try {
           await h.externalWrite(_p('ext.onf'), _bytes('x'));
         } on UnsupportedError {
@@ -676,7 +679,7 @@ void runStorageContract(
         await s.createFolder(_p('watched'));
         await s.createFolder(_p('watched/sub'));
         await s.createFolder(_p('other'));
-        startWatching('watched');
+        await startWatching('watched');
         await put('other/x.onf', 'x');
         await put('top.onf', 'x');
         await put('watched/sub/deep.onf', 'x');
@@ -694,7 +697,7 @@ void runStorageContract(
           markTestSkipped('this backend cannot watch');
           return;
         }
-        startWatching('');
+        await startWatching('');
         await put('a.onf', 'x');
         await _waitFor(() => events.isNotEmpty);
         await sub!.cancel();

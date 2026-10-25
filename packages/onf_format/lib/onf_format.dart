@@ -13,8 +13,10 @@ export 'src/reader.dart'
         OnfPageSlot,
         OnfReadOptions,
         OnfReadResult,
+        OnfSummary,
         OnfVersionMismatch,
-        readOnf;
+        readOnf,
+        readOnfSummary;
 export 'src/sha256.dart' show sha256Hex;
 export 'src/strokes_codec.dart' show decodeStrokes, encodeStrokes;
 export 'src/varint.dart';
