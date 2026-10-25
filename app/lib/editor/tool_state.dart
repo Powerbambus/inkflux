@@ -7,7 +7,13 @@ import 'package:inkflux_core/inkflux_core.dart';
 /// What the pen does when it touches the page.
 enum EditorTool { ballpoint, fountain, pencil, highlighter, eraser }
 
+/// The brushes behind the pen button of the toolbar.
+const brushes = [EditorTool.ballpoint, EditorTool.fountain, EditorTool.pencil];
+
 extension EditorToolPen on EditorTool {
+  /// True for the ballpoint, the fountain pen and the pencil.
+  bool get isBrush => brushes.contains(this);
+
   /// The ink tool for a drawing tool; null for the eraser.
   PenTool? get pen => switch (this) {
     EditorTool.ballpoint => PenTool.ballpoint,
@@ -44,7 +50,8 @@ const highlighterPalette = <InkColor>[
 const penWidthRange = (min: 20, max: 200);
 const highlighterWidthRange = (min: 200, max: 800);
 
-/// The tool, and colour and width of each pen. Not saved in the note.
+/// The tool, and colour and width of each pen. Not saved in the note; see
+/// `ToolStatePersistence` for how it is kept between runs.
 class ToolState extends ChangeNotifier {
   EditorTool _tool = EditorTool.ballpoint;
   final _colors = <EditorTool, InkColor>{
@@ -65,8 +72,14 @@ class ToolState extends ChangeNotifier {
   set tool(EditorTool value) {
     if (value == _tool) return;
     _tool = value;
+    if (value.isBrush) _lastBrush = value;
     notifyListeners();
   }
+
+  EditorTool _lastBrush = EditorTool.ballpoint;
+
+  /// The brush the pen button selects: the one used last.
+  EditorTool get lastBrush => _lastBrush;
 
   /// Touch with a finger draws (otherwise it pans and zooms; the pen draws).
   bool get fingerDraws => _fingerDraws;
@@ -89,6 +102,68 @@ class ToolState extends ChangeNotifier {
   void setWidth(EditorTool tool, int width) {
     if (!_widths.containsKey(tool)) return;
     _widths[tool] = width;
+    notifyListeners();
+  }
+
+  /// The state as JSON, for [restore].
+  Map<String, Object?> toJson() => {
+    'version': 1,
+    'tool': _tool.name,
+    'last_brush': _lastBrush.name,
+    'finger_draws': _fingerDraws,
+    'colors': {for (final e in _colors.entries) e.key.name: e.value.argb},
+    'widths': {for (final e in _widths.entries) e.key.name: e.value},
+  };
+
+  /// Takes the values of [json] (from [toJson]). Lenient: whatever is
+  /// missing or of the wrong type keeps its value, and widths are held to
+  /// the range of the tool, so a damaged file never breaks the editor.
+  void restore(Object? json) {
+    if (json is! Map) return;
+    EditorTool? named(Object? name, {bool brushOnly = false}) {
+      for (final t in EditorTool.values) {
+        if (t.name == name && (!brushOnly || t.isBrush)) return t;
+      }
+      return null;
+    }
+
+    final colors = json['colors'];
+    if (colors is Map) {
+      for (final tool in _colors.keys.toList()) {
+        final v = colors[tool.name];
+        if (v is int && v >= 0 && v <= 0xFFFFFFFF) {
+          _colors[tool] = InkColor(
+            (v >> 16) & 0xFF,
+            (v >> 8) & 0xFF,
+            v & 0xFF,
+            tool == EditorTool.highlighter
+                ? highlighterAlpha
+                : (v >> 24) & 0xFF,
+          );
+        }
+      }
+    }
+    final widths = json['widths'];
+    if (widths is Map) {
+      for (final tool in _widths.keys.toList()) {
+        final v = widths[tool.name];
+        if (v is int) {
+          final range = tool == EditorTool.highlighter
+              ? highlighterWidthRange
+              : penWidthRange;
+          _widths[tool] = v.clamp(range.min, range.max);
+        }
+      }
+    }
+    if (json['finger_draws'] is bool) {
+      _fingerDraws = json['finger_draws'] as bool;
+    }
+    _lastBrush = named(json['last_brush'], brushOnly: true) ?? _lastBrush;
+    final tool = named(json['tool']);
+    if (tool != null) {
+      _tool = tool;
+      if (tool.isBrush) _lastBrush = tool;
+    }
     notifyListeners();
   }
 }

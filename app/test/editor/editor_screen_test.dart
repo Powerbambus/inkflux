@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inkflux/editor/editor_screen.dart';
+import 'package:inkflux/editor/tool_store.dart';
 import 'package:inkflux/editor/editor_viewport.dart';
 import 'package:inkflux/l10n/app_localizations.dart';
 import 'package:inkflux/theme/app_theme.dart';
@@ -46,11 +47,20 @@ class Harness {
   }
 }
 
-Future<void> pumpEditor(WidgetTester tester, Harness h) async {
-  tester.view.physicalSize = const Size(1000, 1400);
+Future<void> pumpEditor(
+  WidgetTester tester,
+  Harness h, {
+  Size size = const Size(1000, 1400),
+  bool confirmed = false,
+  ToolStore? toolStore,
+}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final doc = (loadDocument(h.bytes) as LoadedDocument).document;
+  final doc = (loadDocument(
+    h.bytes,
+    confirmedNewerMajor: confirmed,
+  ) as LoadedDocument).document;
   await tester.pumpWidget(
     MaterialApp(
       locale: const Locale('en'),
@@ -62,14 +72,17 @@ Future<void> pumpEditor(WidgetTester tester, Harness h) async {
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       theme: buildTheme(Brightness.light),
-      home: Navigator(
-        onGenerateRoute: (_) => MaterialPageRoute<void>(
-          builder: (_) => EditorScreen(
-            document: doc,
-            bytes: h.bytes,
-            storage: h.storage,
-            path: notePath,
-            token: h.token,
+      home: ToolStoreScope(
+        store: toolStore,
+        child: Navigator(
+          onGenerateRoute: (_) => MaterialPageRoute<void>(
+            builder: (_) => EditorScreen(
+              document: doc,
+              bytes: h.bytes,
+              storage: h.storage,
+              path: notePath,
+              token: h.token,
+            ),
           ),
         ),
       ),
@@ -108,7 +121,9 @@ Future<void> drag(
 
 bool undoEnabled(WidgetTester tester) =>
     tester
-        .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.undo))
+        .widget<IconButton>(
+          find.byWidgetPredicate((w) => w is IconButton && w.tooltip == 'Undo'),
+        )
         .onPressed !=
     null;
 
@@ -141,11 +156,11 @@ void main() {
     final h = await Harness.create('synthetic-minimal.onf');
     await pumpEditor(tester, h);
     await drag(tester);
-    await tester.tap(find.byIcon(Icons.undo));
+    await tester.tap(find.byTooltip('Undo'));
     await tester.pump(const Duration(seconds: 3));
     await tester.pump();
     expect(await h.inkInStorage(), 0);
-    await tester.tap(find.byIcon(Icons.redo));
+    await tester.tap(find.byTooltip('Redo'));
     await tester.pump(const Duration(seconds: 3));
     await tester.pump();
     expect(await h.inkInStorage(), 1);
@@ -161,7 +176,7 @@ void main() {
   testWidgets('with "draw with finger" a finger draws', (tester) async {
     final h = await Harness.create('synthetic-minimal.onf');
     await pumpEditor(tester, h);
-    await pickTool(tester, 'ballpoint'); // selected: opens the settings
+    await pickTool(tester, 'pen'); // selected: opens the settings
     await tester.pumpAndSettle();
     expect(find.text('Pen settings'), findsOneWidget);
     await tester.tap(find.text('Draw with finger'));
@@ -205,9 +220,17 @@ void main() {
     await pumpEditor(tester, h);
     var y = 150.0;
     for (final tool in ['ballpoint', 'fountain', 'pencil', 'highlighter']) {
-      // The ballpoint is selected at the start; tapping it again would open
-      // its settings.
-      if (tool != 'ballpoint') await pickTool(tester, tool);
+      if (tool == 'highlighter') {
+        await pickTool(tester, 'highlighter');
+      } else if (tool != 'ballpoint') {
+        // The brush is chosen in the settings of the pen.
+        await pickTool(tester, 'pen');
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(Key('brush-$tool')));
+        await tester.pump();
+        await tester.tapAt(const Offset(500, 100));
+        await tester.pumpAndSettle();
+      }
       await drag(tester, from: Offset(200, y), to: Offset(500, y + 20));
       y += 100;
     }
@@ -252,7 +275,7 @@ void main() {
     await tester.pump();
     expect(await h.inkInStorage(), 0);
     // One undo brings both strokes back.
-    await tester.tap(find.byIcon(Icons.undo));
+    await tester.tap(find.byTooltip('Undo'));
     await tester.pump(const Duration(seconds: 3));
     await tester.pump();
     expect(await h.inkInStorage(), 2);

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Lukas Heine (Heine Studios) and InkFlux contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -128,14 +129,34 @@ class EditorViewportState extends State<EditorViewport> {
   /// Current zoom, for tests.
   double get zoom => _view.value.zoom;
 
+  late final StreamSubscription<void> _structureSubscription;
+
   @override
   void initState() {
     super.initState();
     _layoutPages();
+    _structureSubscription = widget.editor.structure.listen((_) => _relayout());
+  }
+
+  /// The page list changed: lay out again, keep the view where it is as far
+  /// as the new size allows, and drop a stroke that was being drawn.
+  void _relayout() {
+    if (!mounted) return;
+    _stroke = null;
+    _penPointer = null;
+    _erasing = false;
+    setState(() {
+      _layoutPages();
+      _reportedPage = 0;
+      if (_size.isEmpty) return;
+      final v = _view.value;
+      _set(v.zoom, v.offset);
+    });
   }
 
   @override
   void dispose() {
+    unawaited(_structureSubscription.cancel());
     _view.dispose();
     _live.dispose();
     super.dispose();
@@ -175,6 +196,15 @@ class EditorViewportState extends State<EditorViewport> {
     return _View(z, Offset(dx, dy));
   }
 
+  /// The page that was asked for with [showPage], until the user moves the
+  /// view.
+  int? _forcedPage;
+
+  void _setByUser(double zoom, Offset offset) {
+    _forcedPage = null;
+    _set(zoom, offset);
+  }
+
   void _set(double zoom, Offset offset) {
     _view.value = _clamp(zoom, offset);
     _reportPage();
@@ -191,6 +221,8 @@ class EditorViewportState extends State<EditorViewport> {
     final bottomY = (_size.height - v.offset.dy) / v.zoom;
     if (topY <= 0) index = 0;
     if (bottomY >= _contentHeight) index = _boxes.length - 1;
+    final forced = _forcedPage;
+    if (forced != null && forced < _boxes.length) index = forced;
     if (index + 1 != _reportedPage) {
       _reportedPage = index + 1;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -214,12 +246,16 @@ class EditorViewportState extends State<EditorViewport> {
     final v = _view.value;
     final world = (focal - v.offset) / v.zoom;
     final zoom = (v.zoom * factor).clamp(_minZoom, _maxZoom);
-    _set(zoom, focal - world * zoom);
+    _setByUser(zoom, focal - world * zoom);
   }
+
+  /// The 1-based number of the page in the middle of the view.
+  int get currentPage => math.max(1, _reportedPage);
 
   /// Scrolls so that [pageIndex] is at the top of the view.
   void showPage(int pageIndex) {
     final v = _view.value;
+    _forcedPage = pageIndex;
     _set(v.zoom, Offset(v.offset.dx, _margin - _boxes[pageIndex].top * v.zoom));
   }
 
@@ -359,7 +395,7 @@ class EditorViewportState extends State<EditorViewport> {
   void _onMove(PointerMoveEvent e) {
     if (e.pointer == _panPointer) {
       final v = _view.value;
-      _set(v.zoom, v.offset + e.delta);
+      _setByUser(v.zoom, v.offset + e.delta);
       return;
     }
     if (e.pointer == _penPointer) {
@@ -458,12 +494,12 @@ class EditorViewportState extends State<EditorViewport> {
   void _updateTouchGesture(Offset delta) {
     if (_touches.length == 1) {
       final v = _view.value;
-      _set(v.zoom, v.offset + delta);
+      _setByUser(v.zoom, v.offset + delta);
     } else if (_touches.length >= 2) {
       final (a, b) = _firstTwo();
       final zoom = (_pinchStartZoom * (a - b).distance / _pinchStartDistance)
           .clamp(_minZoom, _maxZoom);
-      _set(zoom, (a + b) / 2 - _pinchStartWorld * zoom);
+      _setByUser(zoom, (a + b) / 2 - _pinchStartWorld * zoom);
     }
   }
 
@@ -473,7 +509,7 @@ class EditorViewportState extends State<EditorViewport> {
       _zoomAround(event.localPosition, math.exp(-event.scrollDelta.dy / 300));
     } else {
       final v = _view.value;
-      _set(v.zoom, v.offset - event.scrollDelta);
+      _setByUser(v.zoom, v.offset - event.scrollDelta);
     }
   }
 
@@ -561,7 +597,9 @@ class _EditorPainter extends CustomPainter {
     final pixelsPerCoord = v.zoom * logicalPxPerCoord * devicePixelRatio;
     final stroke = liveStroke();
 
-    for (var i = 0; i < boxes.length; i++) {
+    // The page list may have changed since the layout (until the next build).
+    final count = math.min(boxes.length, editor.pages.length);
+    for (var i = 0; i < count; i++) {
       final box = boxes[i];
       if (box.top + box.height < worldTop || box.top > worldBottom) continue;
       final left = (contentWidth - box.width) / 2;
@@ -616,7 +654,7 @@ class _EditorPainter extends CustomPainter {
           }
         }
       } else {
-        final state = editor.document.pages[i].state as PageUnreadable;
+        final state = page.unreadable!;
         paintUnreadablePage(
           canvas,
           Size(_placeholderWidth.toDouble(), _placeholderHeight.toDouble()),

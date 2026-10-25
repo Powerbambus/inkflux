@@ -35,6 +35,52 @@ Rules from the input spike (`input-spike.md`):
   that InkFlux cannot write back, or if the whole file is from a newer major
   version of the format.
 
+## Pages
+
+- The editor shows a strip of page pictures at the side (wide screens, the
+  pages button toggles it) and a pill with arrows and the page number. On a
+  phone the pages button opens the page overview instead.
+- Menu (three dots): add a page after the current one, duplicate it, delete
+  it, open the overview. A new page has the size and background of the page it
+  follows; a copy has the same content.
+- The overview shows all pages as a grid. "Select" chooses pages: duplicate
+  (one undo step), delete (after a question; a note keeps at least one page),
+  move (one page, to a position by number). Dragging pages to reorder is not
+  implemented.
+- Adding, removing and moving are steps in the same history as drawing, so the
+  undo button takes them back. They are saved like ink changes, by
+  `restructureOnf`: pages are renumbered `p00001` onwards, everything not
+  belonging to a page is copied, and images that only deleted pages used are
+  removed from the file (Section 7.6: deleted content is not kept).
+- Pages that cannot be read are shown with a note, can be moved and deleted,
+  but not copied. A file of a newer major version cannot get other pages.
+- Page pictures are made on demand, one per frame, and again 0.6 s after the
+  ink of a page stopped changing.
+
+## Page overview
+
+The page strip opens pages; a long press (or a right click) on a page opens a
+menu to move it up, down or to a position, or to delete it. The overview opens
+pages and chooses them: duplicate, move to a position (one page), delete (not
+all pages; asks first), plus add a page, insert a blank page after a chosen
+one, select all, and undo and redo. A long press on a page in the overview
+picks it up, and dropping it on another page puts it at that place.
+
+## Toolbar
+
+Three round, icon-only tool buttons: Pen (the brush chosen last: Ballpoint,
+Fountain or Pencil), Highlighter, Eraser; the selected one is filled with the
+accent. Tapping the selected button opens the settings: brush, colour, width,
+"Draw with finger". On wide screens the colours and three widths of the tool
+are in the bar itself. On a phone the bar floats at the bottom; its colour
+button opens a strip above it with the colours and widths and a button for
+all settings. The last tool, the colour and width of each pen and "Draw with
+finger" are kept in `tools.json` in the app support directory (written
+atomically, read leniently) and come back at the next start.
+The icons are the drawings of the design boards (SVG path data drawn by
+`lib/ui/ink_icon.dart`); the fountain pen and pencil icons were added because
+the boards only have one pen.
+
 ## Rendering
 
 Committed content is drawn from tiles (`lib/editor/tile_cache.dart`): 512 pixel
@@ -69,8 +115,8 @@ not done) or about a note with many large images.
 
 ## Not done
 
-- Partial erasing (Section 7.6.1), selection, shapes, text, images, adding or
-  removing pages.
+- Partial erasing (Section 7.6.1), selection, shapes, text, images, page
+  templates when adding a page, dragging pages in the overview.
 - Thumbnails (removed on every save that changes ink).
 - Pen tilt and hover; the width does not depend on tilt.
 - Palm rejection beyond "finger does not draw".

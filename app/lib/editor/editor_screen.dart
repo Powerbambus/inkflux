@@ -14,12 +14,18 @@ import '../render/font_resolver.dart';
 import '../render/image_store.dart';
 import '../render/render_strings.dart';
 import '../theme/ink_tokens.dart';
+import '../ui/dialogs.dart';
 import '../ui/errors.dart';
+import '../ui/ink_icon.dart';
 import '../viewer/notices_screen.dart';
 import 'editor_session.dart';
+import 'editor_toolbar.dart';
 import 'editor_viewport.dart';
+import 'page_thumbnails.dart';
+import 'page_views.dart';
 import 'tile_cache.dart';
 import 'tool_state.dart';
+import 'tool_store.dart';
 
 /// Draws on a note and saves it back to its storage.
 class EditorScreen extends StatefulWidget {
@@ -57,11 +63,16 @@ class _EditorScreenState extends State<EditorScreen>
     autosaveDelay: widget.autosaveDelay,
   );
   final _tools = ToolState();
+  ToolStatePersistence? _toolSaver;
   final _currentPage = ValueNotifier<int>(1);
   final _viewport = GlobalKey<EditorViewportState>();
   late final List<DocumentNotice> _notices = [...widget.document.notices];
   ImageStore? _images;
   PageTileCache? _tiles;
+  PageThumbnails? _thumbnails;
+  late final StreamSubscription<void> _structure;
+  bool _stripOpen = true;
+  bool _quickOpen = false;
   bool _conflictOpen = false;
 
   @override
@@ -69,12 +80,17 @@ class _EditorScreenState extends State<EditorScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _session.addListener(_onSession);
+    _structure = _editor.structure.listen((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_tiles != null) return;
+    final toolStore = ToolStoreScope.maybeOf(context);
+    if (toolStore != null) _toolSaver = ToolStatePersistence(_tools, toolStore);
     final l10n = AppLocalizations.of(context);
     final images = ImageStore(
       document: widget.document,
@@ -93,6 +109,11 @@ class _EditorScreenState extends State<EditorScreen>
         pdfNotSupported: l10n.placeholderPdfNotSupported,
       ),
     );
+    _thumbnails = PageThumbnails(
+      editor: _editor,
+      images: images,
+      strings: _tiles!.strings,
+    );
     _notices.addAll(FontResolver().substitutionNotices(widget.document));
     unawaited(_decodeImages(images));
   }
@@ -102,7 +123,10 @@ class _EditorScreenState extends State<EditorScreen>
       final content = page.content;
       if (content != null) await images.ensure(content, page.id);
     }
-    if (mounted) _tiles?.clear();
+    if (mounted) {
+      _tiles?.clear();
+      _thumbnails?.clear();
+    }
   }
 
   @override
@@ -111,8 +135,11 @@ class _EditorScreenState extends State<EditorScreen>
     _session
       ..removeListener(_onSession)
       ..dispose();
+    unawaited(_structure.cancel());
+    _thumbnails?.dispose();
     _tiles?.dispose();
     _images?.dispose();
+    unawaited(_toolSaver?.dispose());
     _tools.dispose();
     _currentPage.dispose();
     _editor.dispose();
@@ -301,21 +328,288 @@ class _EditorScreenState extends State<EditorScreen>
   void _undo() => _editor.undo();
   void _redo() => _editor.redo();
 
-  Future<void> _openPenSettings(EditorTool tool) async {
-    if (tool == EditorTool.eraser) return;
-    await showModalBottomSheet<void>(
+  Future<void> _openPenSettings(EditorTool tool) =>
+      showPenSettings(context, _tools, tool);
+
+  /// 0-based index of the page in view.
+  int get _currentIndex =>
+      (_currentPage.value - 1).clamp(0, _editor.pages.length - 1);
+
+  void _tell(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  void _goTo(int index) {
+    // After the build, so that a page that was just added has its place.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _viewport.currentState?.showPage(
+        index.clamp(0, _editor.pages.length - 1),
+      );
+    });
+  }
+
+  void _addPage() {
+    final l10n = AppLocalizations.of(context);
+    if (!_editor.canChangePages) return _tell(l10n.pagesCannotChange);
+    final at = _currentIndex + 1;
+    _editor.addPage(at: at, like: _currentIndex);
+    _goTo(at);
+  }
+
+  void _duplicatePage() {
+    final l10n = AppLocalizations.of(context);
+    if (!_editor.canChangePages) return _tell(l10n.pagesCannotChange);
+    final page = _editor.pages[_currentIndex];
+    if (!page.isEditable) return _tell(l10n.pageCannotBeCopied);
+    _goTo(_editor.duplicatePage(_currentIndex));
+  }
+
+  Future<void> _deletePage([int? at]) async {
+    final l10n = AppLocalizations.of(context);
+    if (!_editor.canChangePages) return _tell(l10n.pagesCannotChange);
+    if (_editor.pages.length < 2) return _tell(l10n.pagesNeedOne);
+    final index = at ?? _currentIndex;
+    final ok = await showDialog<bool>(
       context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => _PenSettingsSheet(tools: _tools, tool: tool),
+      builder: (context) => AlertDialog(
+        title: Text(l10n.deletePagesTitle(1)),
+        content: Text(l10n.deletePagesBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.deletePage),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    _editor.removePages([index]);
+    _goTo(index);
+  }
+
+  Future<void> _openOverview() async {
+    final doc = widget.document;
+    final picked = await Navigator.of(context).push<int>(
+      MaterialPageRoute<int>(
+        builder: (_) => PagesOverviewScreen(
+          editor: _editor,
+          thumbnails: _thumbnails!,
+          title: doc.title.isEmpty
+              ? AppLocalizations.of(context).appName
+              : doc.title,
+          current: _currentIndex,
+        ),
+      ),
+    );
+    if (picked != null) _goTo(picked);
+  }
+
+  /// The file name without the extension: the title the library shows.
+  String _fileTitle() {
+    final name = _session.path.name;
+    return name.toLowerCase().endsWith(noteExtension)
+        ? name.substring(0, name.length - noteExtension.length)
+        : name;
+  }
+
+  Future<void> _rename() async {
+    final l10n = AppLocalizations.of(context);
+    final current = _fileTitle();
+    final name = await showNameDialog(
+      context,
+      title: l10n.renameTitle(current),
+      label: l10n.renameLabel,
+      confirmLabel: l10n.rename,
+      initial: current,
+    );
+    if (name == null || !mounted) return;
+    final done = await runStorageOp(
+      context,
+      () => _session.rename(name),
+      name: name,
+    );
+    if (done == false) _tell(l10n.renameNeedsSave);
+  }
+
+  Widget _toolBar({required bool wide}) {
+    final t = context.ink;
+    final buttons = ToolButtons(
+      tools: _tools,
+      onSettings: _openPenSettings,
+      pill: !wide,
+    );
+    if (wide) {
+      return Container(
+        height: 52,
+        decoration: BoxDecoration(
+          color: t.surface,
+          border: Border(bottom: BorderSide(color: t.border)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            buttons,
+            const _Divider(),
+            ColorSwatches(tools: _tools),
+            const _Divider(),
+            WidthPresets(tools: _tools),
+          ],
+        ),
+      );
+    }
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: t.surface,
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: t.border),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF14182B).withValues(alpha: 0.2),
+              blurRadius: 28,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            buttons,
+            const _Divider(),
+            ColorButton(
+              tools: _tools,
+              onTap: () => setState(() => _quickOpen = !_quickOpen),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Colours and widths of the selected tool above the narrow toolbar, with
+  /// a button for all settings.
+  Widget _quickStrip() {
+    final t = context.ink;
+    final l10n = AppLocalizations.of(context);
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: t.surface,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: t.border),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF14182B).withValues(alpha: 0.16),
+              blurRadius: 20,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ColorSwatches(tools: _tools, size: 22, spacing: 6),
+            const SizedBox(width: 10),
+            WidthPresets(tools: _tools),
+            IconButton(
+              key: const Key('pen-settings-button'),
+              tooltip: l10n.penSettingsTitle,
+              visualDensity: VisualDensity.compact,
+              onPressed: () => unawaited(_openPenSettings(_tools.tool)),
+              icon: InkIcon(InkIcons.more, color: t.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _pageNavigator(AppLocalizations l10n) {
+    final scheme = Theme.of(context).colorScheme;
+    // The buttons depend on the page in view, which changes without a build
+    // of the screen.
+    return ListenableBuilder(
+      listenable: _currentPage,
+      builder: (context, _) => _pill(l10n, scheme),
+    );
+  }
+
+  Widget _pill(AppLocalizations l10n, ColorScheme scheme) {
+    return Material(
+      color: scheme.inverseSurface,
+      borderRadius: BorderRadius.circular(22),
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              key: const Key('previous-page'),
+              tooltip: l10n.previousPage,
+              visualDensity: VisualDensity.compact,
+              onPressed: _currentIndex > 0
+                  ? () => _goTo(_currentIndex - 1)
+                  : null,
+              icon: InkIcon(
+                InkIcons.chevronLeft,
+                size: 18,
+                color: scheme.onInverseSurface,
+                strokeWidth: 2,
+              ),
+            ),
+            ValueListenableBuilder<int>(
+              valueListenable: _currentPage,
+              builder: (context, p, _) => Text(
+                key: const Key('page-counter'),
+                l10n.pageCounter(
+                  p.clamp(1, _editor.pages.length),
+                  _editor.pages.length,
+                ),
+                style: TextStyle(
+                  color: scheme.onInverseSurface,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+            IconButton(
+              key: const Key('next-page'),
+              tooltip: l10n.nextPage,
+              visualDensity: VisualDensity.compact,
+              onPressed: _currentIndex < _editor.pages.length - 1
+                  ? () => _goTo(_currentIndex + 1)
+                  : null,
+              icon: InkIcon(
+                InkIcons.chevronRight,
+                size: 18,
+                color: scheme.onInverseSurface,
+                strokeWidth: 2,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final t = context.ink;
     final doc = widget.document;
     final tiles = _tiles!;
+    final wide = MediaQuery.sizeOf(context).width >= 720;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -336,14 +630,24 @@ class _EditorScreenState extends State<EditorScreen>
           child: Scaffold(
             appBar: AppBar(
               leading: BackButton(onPressed: () => unawaited(_leave())),
-              title: Text(doc.title.isEmpty ? l10n.appName : doc.title),
+              title: ListenableBuilder(
+                listenable: _session,
+                builder: (context, _) => _FileTitle(
+                  name: _fileTitle(),
+                  tooltip: l10n.menuRename,
+                  onTap: _rename,
+                ),
+              ),
               actions: [
                 _SaveChip(session: _session, onTap: _onSaveChipTap),
                 ListenableBuilder(
                   listenable: _session,
                   builder: (context, _) => IconButton(
                     tooltip: l10n.editorUndo,
-                    icon: const Icon(Icons.undo),
+                    icon: InkIcon(
+                      InkIcons.undo,
+                      color: _editor.canUndo ? t.text : t.subtle,
+                    ),
                     onPressed: _editor.canUndo ? _undo : null,
                   ),
                 ),
@@ -351,61 +655,157 @@ class _EditorScreenState extends State<EditorScreen>
                   listenable: _session,
                   builder: (context, _) => IconButton(
                     tooltip: l10n.editorRedo,
-                    icon: const Icon(Icons.redo),
+                    icon: InkIcon(
+                      InkIcons.redo,
+                      color: _editor.canRedo ? t.text : t.subtle,
+                    ),
                     onPressed: _editor.canRedo ? _redo : null,
                   ),
                 ),
                 IconButton(
-                  tooltip: l10n.noticesTooltip,
-                  icon: Badge(
-                    isLabelVisible: _notices.isNotEmpty,
-                    label: Text('${_notices.length}'),
-                    child: const Icon(Icons.info_outline),
+                  key: const Key('pages-button'),
+                  tooltip: l10n.pagesTitle,
+                  isSelected: wide && _stripOpen,
+                  icon: InkIcon(
+                    InkIcons.pages,
+                    color: wide && _stripOpen ? t.accent : t.text,
                   ),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => NoticesScreen(
-                        document: doc,
-                        notices: List.of(_notices),
+                  onPressed: () {
+                    if (wide) {
+                      setState(() => _stripOpen = !_stripOpen);
+                    } else {
+                      unawaited(_openOverview());
+                    }
+                  },
+                ),
+                PopupMenuButton<String>(
+                  key: const Key('more-menu'),
+                  tooltip: l10n.moreActions,
+                  icon: InkIcon(InkIcons.more, color: t.text),
+                  onSelected: (v) {
+                    switch (v) {
+                      case 'add':
+                        _addPage();
+                      case 'duplicate':
+                        _duplicatePage();
+                      case 'delete':
+                        unawaited(_deletePage());
+                      case 'all':
+                        unawaited(_openOverview());
+                      case 'notices':
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => NoticesScreen(
+                              document: doc,
+                              notices: List.of(_notices),
+                            ),
+                          ),
+                        );
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'add',
+                      child: _MenuRow(InkIcons.plus, l10n.addPage),
+                    ),
+                    PopupMenuItem(
+                      value: 'duplicate',
+                      child: _MenuRow(InkIcons.duplicate, l10n.duplicatePage),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: _MenuRow(
+                        InkIcons.trash,
+                        l10n.deletePage,
+                        danger: true,
                       ),
                     ),
-                  ),
+                    const PopupMenuDivider(),
+                    PopupMenuItem(
+                      value: 'all',
+                      child: _MenuRow(InkIcons.pages, l10n.allPages),
+                    ),
+                    PopupMenuItem(
+                      value: 'notices',
+                      child: Row(
+                        children: [
+                          Badge(
+                            isLabelVisible: _notices.isNotEmpty,
+                            label: Text('${_notices.length}'),
+                            child: const Icon(Icons.info_outline, size: 22),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(l10n.noticesTooltip),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            body: Stack(
+            body: Column(
               children: [
-                Positioned.fill(
-                  child: EditorViewport(
-                    key: _viewport,
-                    editor: _editor,
-                    tiles: tiles,
-                    tools: _tools,
-                    unreadableTitle: l10n.unreadablePageTitle,
-                    unreadableDetail: l10n.unreadablePageDetail,
-                    onCurrentPage: (n) => _currentPage.value = n,
-                    onReadOnlyPage: _onReadOnlyPage,
-                  ),
-                ),
-                Positioned(
-                  left: 16,
-                  bottom: 16,
-                  child: IgnorePointer(
-                    child: _PageCounter(
-                      page: _currentPage,
-                      count: doc.pageCount,
-                    ),
-                  ),
-                ),
-                Positioned(
-                  bottom: 16,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: _Toolbar(
-                      tools: _tools,
-                      onPenSettings: _openPenSettings,
-                    ),
+                if (wide) _toolBar(wide: true),
+                Expanded(
+                  child: Row(
+                    children: [
+                      if (wide && _stripOpen)
+                        ListenableBuilder(
+                          listenable: _currentPage,
+                          builder: (context, _) => PageStrip(
+                            editor: _editor,
+                            thumbnails: _thumbnails!,
+                            current: _currentIndex,
+                            onOpen: _goTo,
+                            onAdd: _addPage,
+                            onMove: (from, to) {
+                              if (!_editor.canChangePages) {
+                                return _tell(l10n.pagesCannotChange);
+                              }
+                              _editor.movePage(from, to);
+                            },
+                            onDelete: (i) => unawaited(_deletePage(i)),
+                          ),
+                        ),
+                      Expanded(
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: EditorViewport(
+                                key: _viewport,
+                                editor: _editor,
+                                tiles: tiles,
+                                tools: _tools,
+                                unreadableTitle: l10n.unreadablePageTitle,
+                                unreadableDetail: l10n.unreadablePageDetail,
+                                onCurrentPage: (n) => _currentPage.value = n,
+                                onReadOnlyPage: _onReadOnlyPage,
+                              ),
+                            ),
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: wide ? 16 : 80,
+                              child: Center(child: _pageNavigator(l10n)),
+                            ),
+                            if (!wide && _quickOpen)
+                              Positioned(
+                                left: 8,
+                                right: 8,
+                                bottom: 76,
+                                child: Center(child: _quickStrip()),
+                              ),
+                            if (!wide)
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom: 16,
+                                child: Center(child: _toolBar(wide: false)),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -413,6 +813,86 @@ class _EditorScreenState extends State<EditorScreen>
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The title of the screen: the file name, which a tap lets the user change.
+class _FileTitle extends StatelessWidget {
+  const _FileTitle({
+    required this.name,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final String name;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.ink;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Tooltip(
+        message: tooltip,
+        child: InkWell(
+          key: const Key('file-title'),
+          borderRadius: BorderRadius.circular(8),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).appBarTheme.titleTextStyle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(Icons.edit_outlined, size: 16, color: t.subtle),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Divider extends StatelessWidget {
+  const _Divider();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 1,
+    height: 28,
+    margin: const EdgeInsets.symmetric(horizontal: 12),
+    color: context.ink.border,
+  );
+}
+
+class _MenuRow extends StatelessWidget {
+  const _MenuRow(this.icon, this.text, {this.danger = false});
+
+  final InkIconData icon;
+  final String text;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.ink;
+    final color = danger ? t.danger : t.text;
+    return Row(
+      children: [
+        InkIcon(icon, size: 20, color: color),
+        const SizedBox(width: 12),
+        Text(text, style: TextStyle(color: color)),
+      ],
     );
   }
 }
@@ -471,250 +951,6 @@ class _SaveChip extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _PageCounter extends StatelessWidget {
-  const _PageCounter({required this.page, required this.count});
-
-  final ValueNotifier<int> page;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.inverseSurface,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: ValueListenableBuilder<int>(
-          valueListenable: page,
-          builder: (context, p, _) => Text(
-            l10n.pageCounter(p, count),
-            style: TextStyle(color: scheme.onInverseSurface),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Toolbar extends StatelessWidget {
-  const _Toolbar({required this.tools, required this.onPenSettings});
-
-  final ToolState tools;
-  final Future<void> Function(EditorTool) onPenSettings;
-
-  static const _icons = {
-    EditorTool.ballpoint: Icons.edit,
-    EditorTool.fountain: Icons.border_color,
-    EditorTool.pencil: Icons.draw,
-    EditorTool.highlighter: Icons.highlight,
-    EditorTool.eraser: Icons.auto_fix_normal,
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final t = context.ink;
-    String name(EditorTool tool) => switch (tool) {
-      EditorTool.ballpoint => l10n.toolBallpoint,
-      EditorTool.fountain => l10n.toolFountain,
-      EditorTool.pencil => l10n.toolPencil,
-      EditorTool.highlighter => l10n.toolHighlighter,
-      EditorTool.eraser => l10n.toolEraser,
-    };
-    return ListenableBuilder(
-      listenable: tools,
-      builder: (context, _) => Material(
-        color: t.surface,
-        elevation: 3,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
-          side: BorderSide(color: t.border),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final tool in EditorTool.values)
-                _ToolButton(
-                  key: Key('tool-${tool.name}'),
-                  label: name(tool),
-                  icon: _icons[tool]!,
-                  selected: tools.tool == tool,
-                  color: tools.colorOf(tool),
-                  onTap: () {
-                    if (tools.tool == tool) {
-                      unawaited(onPenSettings(tool));
-                    } else {
-                      tools.tool = tool;
-                    }
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ToolButton extends StatelessWidget {
-  const _ToolButton({
-    super.key,
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.color,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final InkColor? color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.ink;
-    return Tooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: label,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: onTap,
-          child: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: selected ? t.accent.withValues(alpha: 0.14) : null,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Icon(icon, color: selected ? t.accent : t.muted),
-                if (color != null)
-                  Positioned(
-                    right: 6,
-                    bottom: 6,
-                    child: Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: Color(color!.withAlpha(255).argb),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: t.surface, width: 1.5),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PenSettingsSheet extends StatelessWidget {
-  const _PenSettingsSheet({required this.tools, required this.tool});
-
-  final ToolState tools;
-  final EditorTool tool;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final t = context.ink;
-    final highlighter = tool == EditorTool.highlighter;
-    final palette = highlighter ? highlighterPalette : penPalette;
-    final range = highlighter ? highlighterWidthRange : penWidthRange;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-        child: ListenableBuilder(
-          listenable: tools,
-          builder: (context, _) {
-            final width = tools.widthOf(tool)!;
-            final color = tools.colorOf(tool)!;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.penSettingsTitle,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 16),
-                Text(l10n.penColorLabel, style: TextStyle(color: t.muted)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    for (final c in palette)
-                      Semantics(
-                        button: true,
-                        selected: c == color,
-                        label: l10n.penColorLabel,
-                        child: GestureDetector(
-                          key: Key('color-${c.argb.toRadixString(16)}'),
-                          onTap: () => tools.setColor(tool, c),
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              // The swatch shows the hue; the stroke
-                              // itself is drawn with the alpha.
-                              color: Color(c.withAlpha(255).argb),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: c == color ? t.accent : t.border,
-                                width: c == color ? 3 : 1,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Text(l10n.penWidthLabel, style: TextStyle(color: t.muted)),
-                    const Spacer(),
-                    Text(l10n.penWidthValue((width / 100).toStringAsFixed(1))),
-                  ],
-                ),
-                Slider(
-                  key: const Key('width-slider'),
-                  min: range.min.toDouble(),
-                  max: range.max.toDouble(),
-                  value: width.clamp(range.min, range.max).toDouble(),
-                  onChanged: (v) => tools.setWidth(tool, v.round()),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.fingerDrawsLabel),
-                  subtitle: Text(l10n.fingerDrawsHint),
-                  value: tools.fingerDraws,
-                  onChanged: (v) => tools.fingerDraws = v,
-                ),
-              ],
-            );
-          },
-        ),
-      ),
     );
   }
 }

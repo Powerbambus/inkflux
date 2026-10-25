@@ -34,31 +34,62 @@ final class EditableLayer {
   final List<Ink> ink;
 }
 
-/// A page as the editor holds it.
+/// A page as the editor holds it. The editor's page list can change (pages
+/// are added, removed and moved), so a page is told apart by the object, not
+/// by an index.
 final class EditablePage {
   EditablePage({
-    required this.index,
-    required this.id,
+    this.sourceId,
+    this.newMeta,
     required this.content,
     required this.readOnlyReason,
-  }) : layers = [
-         for (final l in content?.layers ?? const <PageLayer>[])
-           EditableLayer(l.number, l.assets, l.texts, l.ink),
-       ];
+    this.unreadable,
+    List<EditableLayer>? layers,
+  }) : layers =
+           layers ??
+           [
+             for (final l in content?.layers ?? const <PageLayer>[])
+               EditableLayer(l.number, l.assets, l.texts, l.ink),
+           ];
 
-  /// Position in the document (0-based).
-  final int index;
+  /// A copy of [source] with its own layers (a duplicated page); it has no
+  /// place in the file yet and is written from [meta].
+  EditablePage.copyOf(EditablePage source, Map<String, Object?> meta)
+    : sourceId = null,
+      newMeta = meta,
+      content = source.content,
+      readOnlyReason = null,
+      unreadable = null,
+      layers = [
+        for (final l in source.layers)
+          EditableLayer(l.number, l.assets, l.texts, l.ink),
+      ];
 
-  /// Identifier in the file (`p00001`).
-  final String id;
+  /// The directory of this page in the file as it is now (`p00003`), or null
+  /// for a page that is not in the file yet.
+  String? sourceId;
+
+  /// For a page that is not in the file yet: the content of its
+  /// `meta.json`.
+  Map<String, Object?>? newMeta;
 
   /// The page as it was loaded: size and background (these do not change),
   /// or null for an unreadable page.
   final PageContent? content;
   final ReadOnlyReason? readOnlyReason;
 
+  /// Why the page could not be read, for [ReadOnlyReason.unreadable].
+  final PageUnreadable? unreadable;
+
   /// In ascending order of layer number.
   final List<EditableLayer> layers;
+
+  /// Counts the changes to the ink; compared with [savedRevision].
+  int revision = 0;
+  int savedRevision = 0;
+
+  /// A name for messages and notices: the directory in the file, or `new`.
+  String get id => sourceId ?? 'new';
 
   bool get isEditable => readOnlyReason == null;
 

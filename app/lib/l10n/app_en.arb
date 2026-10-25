@@ -421,7 +421,7 @@
   },
   "moreActions": "More actions",
   "@moreActions": {
-    "description": "Tooltip of the button that opens the menu of a card."
+    "description": "Tooltip of the button that opens the menu of a card or of the editor."
   },
   "pdfNotImportable": "Importing PDF files is not available yet.",
   "@pdfNotImportable": {
@@ -1066,5 +1066,178 @@
   "saveFailedFormat": "the result would not be a valid file",
   "@saveFailedFormat": {
     "description": "Reason when the new file would be invalid."
+  },
+  "toolPen": "Pen",
+  "@toolPen": {
+    "description": "Name of the pen tool; the brush (ballpoint, fountain pen, pencil) is chosen in its settings."
+  },
+  "toolMarker": "Highlighter",
+  "@toolMarker": {
+    "description": "Short name of the highlighter in the toolbar."
+  },
+  "brushLabel": "Brush",
+  "@brushLabel": {
+    "description": "Label of the choice between ballpoint, fountain pen and pencil."
+  },
+  "brushBallpoint": "Ballpoint",
+  "@brushBallpoint": {
+    "description": "Short name of a brush."
+  },
+  "brushFountain": "Fountain",
+  "@brushFountain": {
+    "description": "Short name of a brush."
+  },
+  "brushPencil": "Pencil",
+  "@brushPencil": {
+    "description": "Short name of a brush."
+  },
+  "pagesTitle": "Pages",
+  "@pagesTitle": {
+    "description": "Title of the page overview and tooltip of the pages button."
+  },
+  "allPages": "All pages",
+  "@allPages": {
+    "description": "Menu entry that opens the page overview."
+  },
+  "pagesOverviewSubtitle": "{title} · {count}",
+  "@pagesOverviewSubtitle": {
+    "description": "Subtitle of the page overview: note title and number of pages.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "pageNumberLabel": "Page {number}",
+  "@pageNumberLabel": {
+    "description": "Accessibility label of a page picture.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "pageCurrentTag": "{number} · current",
+  "@pageCurrentTag": {
+    "description": "Number under the picture of the page that is open.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "pageCannotBeShown": "Cannot be shown",
+  "@pageCannotBeShown": {
+    "description": "Shown instead of the picture of a page that could not be read."
+  },
+  "addPage": "Add page",
+  "@addPage": {
+    "description": "Button that adds an empty page."
+  },
+  "duplicatePage": "Duplicate",
+  "@duplicatePage": {
+    "description": "Button that copies the selected pages."
+  },
+  "deletePage": "Delete",
+  "@deletePage": {
+    "description": "Button that removes the selected pages."
+  },
+  "selectPages": "Select",
+  "@selectPages": {
+    "description": "Button that starts choosing pages in the overview."
+  },
+  "selectDone": "Done",
+  "@selectDone": {
+    "description": "Button that ends choosing pages."
+  },
+  "pagesSelected": "{count} selected",
+  "@pagesSelected": {
+    "description": "How many pages are chosen.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletePagesTitle": "{count, plural, =1{Delete this page?} other{Delete {count} pages?}}",
+  "@deletePagesTitle": {
+    "description": "Title of the confirmation before pages are removed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletePagesBody": "The pages and everything on them are removed from the note. You can undo this until you close the note.",
+  "@deletePagesBody": {
+    "description": "Body of the confirmation before pages are removed."
+  },
+  "pagesNeedOne": "A note needs at least one page.",
+  "@pagesNeedOne": {
+    "description": "Message when the last pages would be removed."
+  },
+  "pagesCannotChange": "The pages of a file from a newer version cannot be changed.",
+  "@pagesCannotChange": {
+    "description": "Message when pages cannot be added or removed."
+  },
+  "renameNeedsSave": "The note cannot be renamed until it is saved.",
+  "@renameNeedsSave": {
+    "description": "Message when renaming from the editor is refused because saving does not work."
+  },
+  "selectAll": "Select all",
+  "@selectAll": {
+    "description": "Button that chooses every page in the overview."
+  },
+  "selectNone": "Select none",
+  "@selectNone": {
+    "description": "Button that clears the choice of pages."
+  },
+  "insertPageAfter": "Insert page after",
+  "@insertPageAfter": {
+    "description": "Action that adds a blank page after the chosen page."
+  },
+  "movePageTo": "Move to",
+  "@movePageTo": {
+    "description": "Action that moves the chosen page to a position."
+  },
+  "movePageTitle": "Move page",
+  "@movePageTitle": {
+    "description": "Title of the dialog that asks for the new position."
+  },
+  "movePageLabel": "New position (1 to {count})",
+  "@movePageLabel": {
+    "description": "Label of the position field.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "movePageAction": "Move",
+  "@movePageAction": {
+    "description": "Button that confirms moving the page."
+  },
+  "movePageUp": "Move up",
+  "@movePageUp": {
+    "description": "Menu entry of a page in the page strip: one place forward."
+  },
+  "movePageDown": "Move down",
+  "@movePageDown": {
+    "description": "Menu entry of a page in the page strip: one place back."
+  },
+  "pageCannotBeCopied": "This page cannot be copied.",
+  "@pageCannotBeCopied": {
+    "description": "Message for an unreadable page."
+  },
+  "previousPage": "Previous page",
+  "@previousPage": {
+    "description": "Tooltip of the button to the page before."
+  },
+  "nextPage": "Next page",
+  "@nextPage": {
+    "description": "Tooltip of the button to the next page."
   }
 }

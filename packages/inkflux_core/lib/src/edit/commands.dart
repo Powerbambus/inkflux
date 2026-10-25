@@ -31,6 +31,9 @@ sealed class EditCommand {
   /// A short name for the UI ("Stroke", "Erase").
   String get label;
 
+  /// True if the command changes which pages there are or their order.
+  bool get changesPages => false;
+
   /// Does the change to [pages] and returns what changed.
   List<EditChange> apply(List<EditablePage> pages);
 
@@ -123,6 +126,9 @@ final class CompositeCommand extends EditCommand {
   final List<EditCommand> commands;
 
   @override
+  bool get changesPages => commands.any((c) => c.changesPages);
+
+  @override
   List<EditChange> apply(List<EditablePage> pages) => [
     for (final c in commands) ...c.apply(pages),
   ];
@@ -131,4 +137,90 @@ final class CompositeCommand extends EditCommand {
   List<EditChange> revert(List<EditablePage> pages) => [
     for (final c in commands.reversed) ...c.revert(pages),
   ];
+}
+
+/// Puts a page at [index].
+final class AddPage extends EditCommand {
+  const AddPage(this.index, this.page);
+
+  final int index;
+  final EditablePage page;
+
+  @override
+  String get label => 'Add page';
+
+  @override
+  bool get changesPages => true;
+
+  @override
+  List<EditChange> apply(List<EditablePage> pages) {
+    pages.insert(index, page);
+    return const [];
+  }
+
+  @override
+  List<EditChange> revert(List<EditablePage> pages) {
+    pages.removeAt(index);
+    return const [];
+  }
+}
+
+/// Removes pages, remembering their places.
+final class RemovePages extends EditCommand {
+  const RemovePages(this.items);
+
+  /// The pages with the index each had before the removal, ascending.
+  final List<({int index, EditablePage page})> items;
+
+  @override
+  String get label => 'Delete pages';
+
+  @override
+  bool get changesPages => true;
+
+  @override
+  List<EditChange> apply(List<EditablePage> pages) {
+    for (final item in items.reversed) {
+      pages.removeAt(item.index);
+    }
+    return const [];
+  }
+
+  @override
+  List<EditChange> revert(List<EditablePage> pages) {
+    for (final item in items) {
+      pages.insert(item.index, item.page);
+    }
+    return const [];
+  }
+}
+
+/// Moves the page at [from] so that it ends up at [to].
+final class MovePage extends EditCommand {
+  const MovePage(this.from, this.to);
+
+  final int from;
+  final int to;
+
+  @override
+  String get label => 'Move page';
+
+  @override
+  bool get changesPages => true;
+
+  static void _move(List<EditablePage> pages, int from, int to) {
+    pages.insert(to, pages.removeAt(from));
+  }
+
+  @override
+  List<EditChange> apply(List<EditablePage> pages) {
+    _move(pages, from, to);
+    return const [];
+  }
+
+  @override
+  List<EditChange> revert(List<EditablePage> pages) {
+    _move(pages, to, from);
+    return const [];
+  }
 }

@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'app_root.dart';
 import 'exchange/file_exchange.dart';
+import 'editor/tool_store.dart';
 import 'file_opening.dart';
 import 'l10n/app_localizations.dart';
 import 'settings/app_settings.dart';
@@ -18,6 +19,7 @@ Future<void> main(List<String> args) async {
   runApp(
     InkFluxApp(
       settingsStore: FileSettingsStore('${support.path}/settings.json'),
+      toolStore: FileToolStore('${support.path}/tools.json'),
       // A file passed on the command line is opened at start.
       initialFile: args.isEmpty ? null : args.first,
     ),
@@ -29,6 +31,7 @@ class InkFluxApp extends StatelessWidget {
     super.key,
     required this.settingsStore,
     this.folders = const PlatformFolderService(),
+    this.toolStore,
     this.exchange,
     this.storageFactory = openLocalFolder,
     this.locale,
@@ -44,6 +47,9 @@ class InkFluxApp extends StatelessWidget {
   /// The system file dialogs and files from other apps; the real ones by
   /// default.
   final FileExchange? exchange;
+
+  /// Keeps the tool settings of the editor between runs; none by default.
+  final ToolStore? toolStore;
   final StorageFactory storageFactory;
 
   /// Overrides the system language; used by tests.
@@ -60,29 +66,32 @@ class InkFluxApp extends StatelessWidget {
     final exchange = this.exchange ?? _platformExchange;
     return ExchangeScope(
       exchange: exchange,
-      child: MaterialApp(
-        onGenerateTitle: (context) => AppLocalizations.of(context).appName,
-        debugShowCheckedModeBanner: false,
-        locale: locale,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: AppLocalizations.supportedLocales,
-        localeListResolutionCallback: _resolveLocale,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
-        themeMode: themeMode,
-        home: AppRoot(
-          settingsStore: settingsStore,
-          folders: folders,
-          exchange: exchange,
-          storageFactory: storageFactory,
-          initialFile: initialFile,
-          reader: reader,
-          now: now,
+      child: ToolStoreScope(
+        store: toolStore,
+        child: MaterialApp(
+          onGenerateTitle: (context) => AppLocalizations.of(context).appName,
+          debugShowCheckedModeBanner: false,
+          locale: locale,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          localeListResolutionCallback: _resolveLocale,
+          theme: buildTheme(Brightness.light),
+          darkTheme: buildTheme(Brightness.dark),
+          themeMode: themeMode,
+          home: AppRoot(
+            settingsStore: settingsStore,
+            folders: folders,
+            exchange: exchange,
+            storageFactory: storageFactory,
+            initialFile: initialFile,
+            reader: reader,
+            now: now,
+          ),
         ),
       ),
     );

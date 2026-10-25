@@ -4,6 +4,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:onf_format/onf_format.dart';
@@ -12,6 +13,7 @@ import '../document.dart';
 import '../elements.dart';
 import '../loader.dart';
 import '../notices.dart';
+import '../page.dart';
 import 'command_history.dart';
 import 'commands.dart';
 import 'editable_page.dart';
@@ -27,9 +29,12 @@ const _dataLossSections = {'7.2', '10.5.2', '7.4.2', '7.9.3'};
 /// The bytes of a new file and what they contain, from
 /// [NoteEditor.prepareSave].
 final class SavePlan {
-  const SavePlan({
+  SavePlan({
     required this.bytes,
     required this.pageRevisions,
+    required this.pages,
+    required this.layoutRevision,
+    required this.structural,
     required this.pageIds,
   });
 
@@ -38,7 +43,14 @@ final class SavePlan {
 
   /// The revision of every page when the file was made (see
   /// [NoteEditor.markSaved]).
-  final List<int> pageRevisions;
+  final Map<EditablePage, int> pageRevisions;
+
+  /// The pages of the file, in order.
+  final List<EditablePage> pages;
+  final int layoutRevision;
+
+  /// The file has other pages or another order than before.
+  final bool structural;
 
   /// The pages that were written.
   final List<String> pageIds;
@@ -58,10 +70,8 @@ class NoteEditor {
   NoteEditor(this.document, Uint8List originalBytes)
     : _bytes = originalBytes,
       pages = _buildPages(document),
-      history = CommandHistory() {
-    _revision = List.filled(pages.length, 0);
-    _saved = List.filled(pages.length, 0);
-  }
+      _newerMajor = _isNewerMajor(document.formatVersion),
+      history = CommandHistory();
 
   /// The note as it was loaded. Its pages are not updated by edits; use
   /// [pages].
@@ -70,12 +80,17 @@ class NoteEditor {
   final CommandHistory history;
 
   Uint8List _bytes;
-  late final List<int> _revision;
-  late final List<int> _saved;
+  final bool _newerMajor;
+  int _layoutRevision = 0;
+  int _savedLayout = 0;
   final _changes = StreamController<EditChange>.broadcast(sync: true);
+  final _structure = StreamController<void>.broadcast(sync: true);
 
   /// Called after every edit, undo and redo, once per changed area.
   Stream<EditChange> get changes => _changes.stream;
+
+  /// Called when pages were added, removed or moved (also by undo and redo).
+  Stream<void> get structure => _structure.stream;
 
   static List<EditablePage> _buildPages(Document doc) {
     final newer = _isNewerMajor(doc.formatVersion);
@@ -89,8 +104,11 @@ class NoteEditor {
     return [
       for (var i = 0; i < doc.pages.length; i++)
         EditablePage(
-          index: i,
-          id: doc.pages[i].id,
+          sourceId: doc.pages[i].id,
+          unreadable: switch (doc.pages[i].state) {
+            final PageUnreadable u => u,
+            _ => null,
+          },
           content: doc.pages[i].content,
           readOnlyReason: !doc.pages[i].isReadable
               ? ReadOnlyReason.unreadable
@@ -114,19 +132,16 @@ class NoteEditor {
   bool get canRedo => history.canRedo;
 
   /// True if any page has changes that are not saved.
-  bool get hasUnsavedChanges {
-    for (var i = 0; i < pages.length; i++) {
-      if (_revision[i] != _saved[i]) return true;
-    }
-    return false;
-  }
+  bool get hasUnsavedChanges =>
+      _layoutRevision != _savedLayout ||
+      pages.any((p) => p.revision != p.savedRevision);
 
   /// Whether at least one page can be edited.
   bool get hasEditablePages => pages.any((p) => p.isEditable);
 
   void _emit(List<EditChange> changes) {
     for (final c in changes) {
-      _revision[c.pageIndex]++;
+      pages[c.pageIndex].revision++;
       _changes.add(c);
     }
   }
@@ -207,11 +222,134 @@ class NoteEditor {
     return hits;
   }
 
+  // --- pages ---------------------------------------------------------------
+
+  /// Whether pages can be added, removed and moved. Not for a file of a
+  /// newer major version, whose structure is not known.
+  bool get canChangePages => !_newerMajor;
+
+  void _checkPagesChangeable() {
+    if (!canChangePages) {
+      throw StateError('the pages of this file cannot be changed');
+    }
+  }
+
+  void _structureChanged() {
+    _layoutRevision++;
+    _structure.add(null);
+  }
+
+  void _applyStructure(EditCommand command) {
+    _emit(command.apply(pages));
+    _record(command);
+    _structureChanged();
+  }
+
+  Map<String, Object?>? _metaOf(EditablePage page) {
+    if (page.newMeta != null) return page.newMeta;
+    final id = page.sourceId;
+    return id == null ? null : readPageMeta(_bytes, id);
+  }
+
+  /// Adds an empty page at [at] (default: at the end) with the size and
+  /// background of the page [like] (default: the one before it). Returns the
+  /// index of the new page.
+  int addPage({int? at, int? like}) {
+    _checkPagesChangeable();
+    final index = (at ?? pages.length).clamp(0, pages.length);
+    final ref =
+        pages[(like ?? (index > 0 ? index - 1 : 0)).clamp(0, pages.length - 1)];
+    final refMeta = _metaOf(ref);
+    final c = ref.content;
+    final background = refMeta?['background'];
+    final PageContent content;
+    final Map<String, Object?> meta;
+    if (c != null && refMeta != null && background is Map) {
+      content = PageContent(
+        width: c.width,
+        height: c.height,
+        background: c.background,
+        layers: const [],
+      );
+      meta = {
+        'width': c.width,
+        'height': c.height,
+        'background': jsonDecode(jsonEncode(background)),
+        'text_objects': <Object?>[],
+        'assets': <Object?>[],
+      };
+    } else {
+      // SPEC-AMBIGUITY: the spec has no default page; A4 portrait with a
+      // white blank surface is used when no page can serve as a model.
+      content = PageContent(
+        width: 21000,
+        height: 29700,
+        background: const PageBackground(
+          kind: BackgroundKind.blank,
+          surfaceColor: InkColor.white,
+        ),
+        layers: const [],
+      );
+      meta = {
+        'width': 21000,
+        'height': 29700,
+        'background': {'type': 'blank', 'color': '#FFFFFFFF'},
+        'text_objects': <Object?>[],
+        'assets': <Object?>[],
+      };
+    }
+    final page = EditablePage(
+      newMeta: meta,
+      content: content,
+      readOnlyReason: null,
+    );
+    _applyStructure(AddPage(index, page));
+    return index;
+  }
+
+  /// Puts a copy of the page [index] after it. Returns the index of the copy.
+  int duplicatePage(int index) {
+    _checkPagesChangeable();
+    final source = pages[index];
+    final meta = _metaOf(source);
+    if (!source.isEditable || meta == null) {
+      throw StateError('page $index cannot be copied');
+    }
+    final copy = EditablePage.copyOf(
+      source,
+      jsonDecode(jsonEncode(meta)) as Map<String, Object?>,
+    );
+    _applyStructure(AddPage(index + 1, copy));
+    return index + 1;
+  }
+
+  /// Removes the pages at [indexes] as one step. A note keeps at least one
+  /// page.
+  void removePages(Iterable<int> indexes) {
+    _checkPagesChangeable();
+    final sorted = indexes.toSet().toList()..sort();
+    if (sorted.isEmpty) return;
+    if (sorted.length >= pages.length) {
+      throw StateError('a note needs at least one page');
+    }
+    _applyStructure(
+      RemovePages([for (final i in sorted) (index: i, page: pages[i])]),
+    );
+  }
+
+  /// Moves the page at [from] so that it ends up at [to].
+  void movePage(int from, int to) {
+    _checkPagesChangeable();
+    if (from == to) return;
+    _applyStructure(MovePage(from, to));
+  }
+
   /// Takes back the last step. Returns false if there is none.
   bool undo() {
     final c = history.popUndo();
     if (c == null) return false;
     _emit(c.revert(pages));
+    if (c.changesPages) _structureChanged();
     return true;
   }
 
@@ -220,6 +358,7 @@ class NoteEditor {
     final c = history.popRedo();
     if (c == null) return false;
     _emit(c.apply(pages));
+    if (c.changesPages) _structureChanged();
     return true;
   }
 
@@ -231,33 +370,72 @@ class NoteEditor {
   /// then nothing is written.
   SavePlan? prepareSave({DateTime? now}) {
     if (!hasUnsavedChanges) return null;
-    final revisions = List.of(_revision);
-    final replacements = <String, Uint8List>{};
-    final ids = <String>[];
-    for (var i = 0; i < pages.length; i++) {
-      if (_revision[i] == _saved[i]) continue;
-      replacements['pages/${pages[i].id}/strokes.bin'] = encodePageStrokes(
-        pages[i],
-      );
-      ids.add(pages[i].id);
+    final time = (now ?? DateTime.now()).toUtc();
+    final revisions = Map<EditablePage, int>.identity();
+    for (final p in pages) {
+      revisions[p] = p.revision;
     }
-    final bytes = patchOnf(
-      _bytes,
-      modifiedAt: (now ?? DateTime.now()).toUtc(),
-      replacements: replacements,
-      // SPEC-AMBIGUITY: the spec does not say what a writer does with the
-      // thumbnail of a page it changed (SPEC-FINDINGS F30). It is removed.
-      dropThumbnail: true,
+    final structural = _layoutRevision != _savedLayout;
+    final ids = <String>[];
+    final Uint8List bytes;
+    if (structural) {
+      final sources = <PageSource>[];
+      for (final p in pages) {
+        final dirty = p.revision != p.savedRevision;
+        if (p.sourceId == null) {
+          sources.add(
+            PageSource.created(meta: p.newMeta!, strokes: encodePageStrokes(p)),
+          );
+          ids.add(p.id);
+        } else if (p.isEditable && dirty) {
+          sources.add(
+            PageSource.existing(p.sourceId!, strokes: encodePageStrokes(p)),
+          );
+          ids.add(p.id);
+        } else {
+          sources.add(PageSource.existing(p.sourceId!));
+        }
+      }
+      bytes = restructureOnf(_bytes, modifiedAt: time, pages: sources);
+    } else {
+      final replacements = <String, Uint8List>{};
+      for (final p in pages) {
+        if (p.revision == p.savedRevision) continue;
+        replacements['pages/${p.sourceId}/strokes.bin'] = encodePageStrokes(p);
+        ids.add(p.id);
+      }
+      bytes = patchOnf(
+        _bytes,
+        modifiedAt: time,
+        replacements: replacements,
+        // SPEC-AMBIGUITY: the spec does not say what a writer does with the
+        // thumbnail of a page it changed (SPEC-FINDINGS F30). It is removed.
+        dropThumbnail: true,
+      );
+    }
+    return SavePlan(
+      bytes: bytes,
+      pageRevisions: revisions,
+      pages: List.of(pages),
+      layoutRevision: _layoutRevision,
+      structural: structural,
+      pageIds: ids,
     );
-    return SavePlan(bytes: bytes, pageRevisions: revisions, pageIds: ids);
   }
 
   /// Records that [plan] is now in the storage. Changes made after
   /// [prepareSave] stay unsaved.
   void markSaved(SavePlan plan) {
     _bytes = plan.bytes;
-    for (var i = 0; i < pages.length; i++) {
-      _saved[i] = plan.pageRevisions[i];
+    _savedLayout = plan.layoutRevision;
+    for (var i = 0; i < plan.pages.length; i++) {
+      final p = plan.pages[i];
+      p.savedRevision = plan.pageRevisions[p]!;
+      if (plan.structural) {
+        // The file numbers its pages in order.
+        p.sourceId = 'p${(i + 1).toString().padLeft(5, '0')}';
+        p.newMeta = null;
+      }
     }
   }
 
@@ -265,5 +443,8 @@ class NoteEditor {
   /// the file and the user chose to keep these edits on top of it).
   void rebase(Uint8List bytes) => _bytes = bytes;
 
-  void dispose() => unawaited(_changes.close());
+  void dispose() {
+    unawaited(_changes.close());
+    unawaited(_structure.close());
+  }
 }

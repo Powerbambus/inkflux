@@ -44,6 +44,7 @@ class EditorSession extends ChangeNotifier {
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now {
     _subscription = editor.changes.listen((_) => _onEdit());
+    _structureSubscription = editor.structure.listen((_) => _onEdit());
   }
 
   final NoteEditor editor;
@@ -61,6 +62,7 @@ class EditorSession extends ChangeNotifier {
   bool _again = false;
   bool _disposed = false;
   late final StreamSubscription<EditChange> _subscription;
+  late final StreamSubscription<void> _structureSubscription;
 
   /// Where the note is stored now (changes after [saveAsCopy]).
   StoragePath get path => _path;
@@ -163,6 +165,34 @@ class EditorSession extends ChangeNotifier {
     return copy;
   }
 
+  /// Renames the file to the title [newTitle] (a move within its folder; the
+  /// `.onf` extension stays). Pending changes are saved first, so the file
+  /// moves with everything. Fails with `AlreadyExists` if the name is taken;
+  /// nothing is replaced. Returns false, doing nothing, while the file
+  /// cannot be saved (conflict or failure): moving it then would hide the
+  /// problem.
+  Future<bool> rename(String newTitle) async {
+    await flush();
+    if (_state != SaveState.saved) return false;
+    final folder = _path.parent ?? StoragePath.root;
+    final name = fileNameForTitle(newTitle);
+    if (name == _path.name) return true;
+    final lower = name.toLowerCase();
+    for (final e in await storage.list(folder)) {
+      if (e.path != _path && e.name.toLowerCase() == lower) {
+        throw AlreadyExists(e.path.value);
+      }
+    }
+    final target = folder.join(name);
+    await storage.move(_path, target, origin: editorOrigin);
+    final entry = await storage.stat(target);
+    if (entry == null) throw NotFound(target.value);
+    _path = target;
+    _token = entry.version;
+    notifyListeners();
+    return true;
+  }
+
   /// Replaces the file with the user's version, discarding what the other
   /// program wrote. Ask the user first.
   Future<void> overwrite() async {
@@ -192,6 +222,7 @@ class EditorSession extends ChangeNotifier {
     _disposed = true;
     _timer?.cancel();
     unawaited(_subscription.cancel());
+    unawaited(_structureSubscription.cancel());
     super.dispose();
   }
 }

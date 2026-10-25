@@ -374,6 +374,29 @@ user erased, not for chunks nobody touched.
   NOT silently drop unknown chunks of a page it rewrites", or the opposite
   with a note that dropping is allowed.
 
+### F33. Assets after pages are deleted (Sections 7.6, 9.2.3)
+
+Section 7.6 forbids keeping deleted objects "in any form", and Section 9.2.3
+allows unreferenced files in `assets/`. A deleted page that placed an image
+leaves that image in the archive unless the writer removes it. The spec does
+not say that a writer must.
+
+- Chosen: an asset is removed when only deleted pages used it and no remaining
+  page uses it. If a deleted page's `meta.json` could not be understood, all
+  assets stay, because it is unknown what it used.
+- Suggested fix: say that a writer that deletes a page SHOULD remove assets
+  that no page refers to any more.
+
+### F34. A page that is added to an existing note (Section 6.2)
+
+The spec defines the fields of a page but no default size or background for a
+new page.
+
+- Chosen: a new page copies size and background of the page before it (A4
+  portrait, blank white if that page cannot be read).
+- Suggested fix: none needed; optionally mention that the choice is the
+  application's.
+
 ## Implementation notes (not spec findings)
 
 - ZIP64 reading is delegated to the `archive` package. Writing of ZIP64 (more
@@ -399,7 +422,7 @@ user erased, not for chunks nobody touched.
   renderer problem, not a spec finding.
 - The viewer decodes images with the engine's decoder after checking the
   header size (Section 9.2.3), so the limit is applied before decoding.
-- The editor saves with `patchOnf`: the original archive is copied entry by
+- The editor saves with `patchOnf` (or `restructureOnf` when pages were added, removed or moved): the original archive is copied entry by
   entry, only `modified_at` and the `strokes.bin` of changed pages differ, and
   the result is read back with the reader before it is written. A changed
   `strokes.bin` is always stored uncompressed and the manifest is deflated

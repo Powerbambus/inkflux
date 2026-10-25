@@ -46,6 +46,8 @@ class PageTileCache extends ChangeNotifier {
     this.buildsPerFrame = 3,
   }) {
     _subscription = editor.changes.listen(_onChange);
+    // Tiles are found by page index, which changes with the page list.
+    _structureSubscription = editor.structure.listen((_) => clear());
   }
 
   final NoteEditor editor;
@@ -55,6 +57,7 @@ class PageTileCache extends ChangeNotifier {
   final int buildsPerFrame;
 
   late final StreamSubscription<EditChange> _subscription;
+  late final StreamSubscription<void> _structureSubscription;
   // Insertion order is the order of use: the first entry is the oldest.
   final _tiles = <_TileKey, _Tile>{};
   final _wanted = <_TileKey>{};
@@ -361,6 +364,7 @@ class PageTileCache extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     unawaited(_subscription.cancel());
+    unawaited(_structureSubscription.cancel());
     for (final t in _tiles.values) {
       t.image.dispose();
     }
