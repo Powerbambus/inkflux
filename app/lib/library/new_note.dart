@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:onf_format/onf_format.dart';
 
+import '../settings/app_settings.dart';
+
 /// The paper pattern of a new note (the page background, spec Section 6.3).
 enum Paper { blank, dots, grid, ruled }
 
@@ -99,5 +101,44 @@ Uint8List buildEmptyNote({
       generator: generatorName,
       pages: [OnfPage(width: w, height: h, background: background)],
     ),
+  );
+}
+
+/// What the new-note dialog starts with, from the defaults in the settings.
+class NewNoteChoice {
+  const NewNoteChoice({
+    required this.paper,
+    required this.size,
+    required this.landscape,
+    required this.paperColor,
+  });
+
+  final Paper paper;
+  final PaperSize size;
+  final bool landscape;
+  final PaperColorMode paperColor;
+}
+
+/// `followsTheme`, `light` and `dark` give blank paper with that color mode;
+/// a pattern gives that pattern on paper that follows the theme.
+NewNoteChoice newNoteChoiceFor(NewNoteDefaults d) {
+  final (paper, color) = switch (d.paper) {
+    DefaultPaper.followsTheme => (Paper.blank, PaperColorMode.auto),
+    DefaultPaper.light => (Paper.blank, PaperColorMode.light),
+    DefaultPaper.dark => (Paper.blank, PaperColorMode.dark),
+    DefaultPaper.blank => (Paper.blank, PaperColorMode.auto),
+    DefaultPaper.grid => (Paper.grid, PaperColorMode.auto),
+    DefaultPaper.lined => (Paper.ruled, PaperColorMode.auto),
+    DefaultPaper.dotted => (Paper.dots, PaperColorMode.auto),
+  };
+  return NewNoteChoice(
+    paper: paper,
+    size: switch (d.format) {
+      DefaultPageFormat.a4 => PaperSize.a4,
+      DefaultPageFormat.a5 => PaperSize.a5,
+      DefaultPageFormat.letter => PaperSize.letter,
+    },
+    landscape: d.orientation == DefaultOrientation.landscape,
+    paperColor: color,
   );
 }

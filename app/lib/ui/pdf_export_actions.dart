@@ -14,6 +14,7 @@ import '../exchange/file_exchange.dart';
 import '../l10n/app_localizations.dart';
 import '../library/library_controller.dart';
 import '../render/render_strings.dart';
+import '../settings/settings_scope.dart';
 import 'exchange_actions.dart';
 import 'errors.dart';
 
@@ -47,6 +48,7 @@ Future<void> exportNoteBytesAsPdf(
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context, rootNavigator: true);
+  final includePaper = SettingsScope.read(context).export.includePaper;
 
   final loaded = loadDocument(bytes);
   if (loaded is! LoadedDocument) {
@@ -79,6 +81,7 @@ Future<void> exportNoteBytesAsPdf(
       ),
       unreadablePageTitle: l10n.exportPdfUnreadablePage,
       onProgress: (done, _) => progress.value = done,
+      includePaper: includePaper,
     );
   } on Object {
     pdf = null;

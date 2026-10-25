@@ -468,11 +468,14 @@ class _NewNoteDialogState extends State<_NewNoteDialog> {
   TextEditingController? _title;
   final _width = TextEditingController(text: '210');
   final _height = TextEditingController(text: '297');
-  Paper _paper = Paper.dots;
-  PaperSize _size = PaperSize.a4;
+  late final NewNoteChoice _start = newNoteChoiceFor(
+    widget.library.settings.value.newNotes,
+  );
+  late Paper _paper = _start.paper;
+  late PaperSize _size = _start.size;
   bool _custom = false;
-  bool _landscape = false;
-  PaperColorMode _paperColor = PaperColorMode.auto;
+  late bool _landscape = _start.landscape;
+  late PaperColorMode _paperColor = _start.paperColor;
   late StoragePath _folder = widget.library.folder;
 
   @override

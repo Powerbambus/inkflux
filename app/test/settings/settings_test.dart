@@ -96,7 +96,7 @@ void main() {
     test('a value for a storage mode that does not exist is "not chosen"', () {
       expect(
         AppSettings.fromJson({
-          'storage_mode': 'nextcloud',
+          'storage_mode': 'floppy',
           'local_folder_path': '/x',
         }).isConfigured,
         isFalse,
@@ -124,7 +124,7 @@ void main() {
       );
       expect(find.text('Where should your notes live?'), findsOneWidget);
       expect(find.text('Nextcloud'), findsOneWidget);
-      expect(find.text('Coming later'), findsOneWidget);
+      expect(find.text('Nextcloud'), findsOneWidget);
       expect(find.text('On this device'), findsOneWidget);
     });
 
@@ -236,7 +236,7 @@ void main() {
       await openSettings(tester, storage: storage);
       expect(find.text('/memory'), findsOneWidget);
       expect(find.textContaining('2 notes'), findsOneWidget);
-      expect(find.text('Coming later'), findsOneWidget);
+      expect(find.text('Nextcloud'), findsOneWidget);
       expect(find.text('Change folder'), findsOneWidget);
       expect(
         find.textContaining('does not sync this folder itself'),
@@ -246,9 +246,11 @@ void main() {
 
     testWidgets('the folder options are saved', (tester) async {
       final store = await openSettings(tester);
+      await tester.ensureVisible(find.text('Watch the folder for changes'));
       await tester.tap(find.text('Watch the folder for changes'));
       await tester.pumpAndSettle();
       expect(store.settings.watchFolder, isFalse);
+      await tester.ensureVisible(find.text('Show PDF files from this folder'));
       await tester.tap(find.text('Show PDF files from this folder'));
       await tester.pumpAndSettle();
       expect(store.settings.showPdfs, isFalse);
@@ -339,7 +341,7 @@ void main() {
       await tester.tap(find.byTooltip('Einstellungen').first);
       await tester.pumpAndSettle();
       expect(find.text('Speicher & Sync'), findsWidgets);
-      expect(find.text('Kommt später'), findsOneWidget);
+      expect(find.text('Nextcloud'), findsOneWidget);
       expect(find.text('Über InkFlux'), findsOneWidget);
     });
   });

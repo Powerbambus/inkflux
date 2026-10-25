@@ -89,7 +89,7 @@ class ToolStatePersistence {
     this.delay = const Duration(milliseconds: 500),
   }) {
     state.addListener(_onChange);
-    unawaited(_restore());
+    ready = _restore();
   }
 
   final ToolState state;
@@ -98,6 +98,9 @@ class ToolStatePersistence {
   Timer? _timer;
   bool _dirty = false;
   bool _restoring = true;
+
+  /// Completes when the saved settings are loaded (or found unusable).
+  late final Future<void> ready;
 
   Future<void> _restore() async {
     try {

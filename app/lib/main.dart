@@ -10,6 +10,7 @@ import 'editor/tool_store.dart';
 import 'file_opening.dart';
 import 'l10n/app_localizations.dart';
 import 'settings/app_settings.dart';
+import 'settings/settings_scope.dart';
 import 'settings/folder_service.dart';
 import 'theme/app_theme.dart';
 
@@ -26,7 +27,7 @@ Future<void> main(List<String> args) async {
   );
 }
 
-class InkFluxApp extends StatelessWidget {
+class InkFluxApp extends StatefulWidget {
   const InkFluxApp({
     super.key,
     required this.settingsStore,
@@ -62,35 +63,71 @@ class InkFluxApp extends StatelessWidget {
   final DateTime Function()? now;
 
   @override
+  State<InkFluxApp> createState() => _InkFluxAppState();
+}
+
+class _InkFluxAppState extends State<InkFluxApp> {
+  SettingsController? _settings;
+
+  /// The theme chosen in the settings. `system` defers to
+  /// [InkFluxApp.themeMode], which only tests change.
+  ThemeMode get _themeMode => switch (_settings?.value.appearance.theme) {
+    ThemePreference.light => ThemeMode.light,
+    ThemePreference.dark => ThemeMode.dark,
+    _ => widget.themeMode,
+  };
+
+  void _onSettingsReady(SettingsController settings) {
+    _settings?.removeListener(_onSettingsChanged);
+    _settings = settings..addListener(_onSettingsChanged);
+    _onSettingsChanged();
+  }
+
+  void _onSettingsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _settings?.removeListener(_onSettingsChanged);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final exchange = this.exchange ?? _platformExchange;
+    final w = widget;
+    final exchange = w.exchange ?? _platformExchange;
     return ExchangeScope(
       exchange: exchange,
-      child: ToolStoreScope(
-        store: toolStore,
-        child: MaterialApp(
-          onGenerateTitle: (context) => AppLocalizations.of(context).appName,
-          debugShowCheckedModeBanner: false,
-          locale: locale,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: AppLocalizations.supportedLocales,
-          localeListResolutionCallback: _resolveLocale,
-          theme: buildTheme(Brightness.light),
-          darkTheme: buildTheme(Brightness.dark),
-          themeMode: themeMode,
-          home: AppRoot(
-            settingsStore: settingsStore,
-            folders: folders,
-            exchange: exchange,
-            storageFactory: storageFactory,
-            initialFile: initialFile,
-            reader: reader,
-            now: now,
+      child: SettingsScope(
+        notifier: _settings,
+        child: ToolStoreScope(
+          store: w.toolStore,
+          child: MaterialApp(
+            onGenerateTitle: (context) => AppLocalizations.of(context).appName,
+            debugShowCheckedModeBanner: false,
+            locale: w.locale,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            localeListResolutionCallback: _resolveLocale,
+            theme: buildTheme(Brightness.light),
+            darkTheme: buildTheme(Brightness.dark),
+            themeMode: _themeMode,
+            home: AppRoot(
+              settingsStore: w.settingsStore,
+              folders: w.folders,
+              exchange: exchange,
+              storageFactory: w.storageFactory,
+              initialFile: w.initialFile,
+              reader: w.reader,
+              now: w.now,
+              onSettingsReady: _onSettingsReady,
+            ),
           ),
         ),
       ),

@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:onf_format/onf_format.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/ink_tokens.dart';
@@ -38,6 +39,11 @@ class AboutContent extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           l10n.aboutVersion(appVersion),
+          style: TextStyle(fontSize: 15, color: t.muted),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          l10n.aboutOnfVersion(OnfDocument.supportedVersion),
           style: TextStyle(fontSize: 15, color: t.muted),
         ),
         const SizedBox(height: 20),

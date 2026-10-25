@@ -7,14 +7,17 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:inkflux_storage/local.dart';
 
+import 'settings_model.dart';
+
+export 'settings_model.dart';
+
 /// How the paper of a note is shown: follow the app theme, or force one.
 /// A display setting of the app, not stored in the note file.
 enum PaperColorMode { auto, light, dark }
 
-/// Where notes are stored. Only the local folder exists so far.
-enum StorageMode { local }
-
-/// The settings of the app, saved as JSON in the app support directory.
+/// The settings of the app (global, per device), saved as JSON in the app
+/// support directory. Nothing here is stored in a note file, and the Nextcloud
+/// app password is never stored here (it belongs in the secure storage).
 @immutable
 class AppSettings {
   const AppSettings({
@@ -23,6 +26,14 @@ class AppSettings {
     this.watchFolder = true,
     this.showPdfs = true,
     this.paperColors = const {},
+    this.nextcloud = const NextcloudSettings(),
+    this.sync = const SyncSettings(),
+    this.appearance = const AppearanceSettings(),
+    this.newNotes = const NewNoteDefaults(),
+    this.input = const InputSettings(),
+    this.gestures = const GestureSettings(),
+    this.editor = const EditorSettings(),
+    this.export = const ExportSettings(),
   });
 
   /// Null until the first-run choice has been made.
@@ -40,6 +51,15 @@ class AppSettings {
   /// Paper colour mode per note, by the note's path in the storage.
   final Map<String, PaperColorMode> paperColors;
 
+  final NextcloudSettings nextcloud;
+  final SyncSettings sync;
+  final AppearanceSettings appearance;
+  final NewNoteDefaults newNotes;
+  final InputSettings input;
+  final GestureSettings gestures;
+  final EditorSettings editor;
+  final ExportSettings export;
+
   bool get isConfigured => storageMode != null && localFolderPath != null;
 
   PaperColorMode paperColorOf(String notePath) =>
@@ -51,44 +71,55 @@ class AppSettings {
     bool? watchFolder,
     bool? showPdfs,
     Map<String, PaperColorMode>? paperColors,
+    NextcloudSettings? nextcloud,
+    SyncSettings? sync,
+    AppearanceSettings? appearance,
+    NewNoteDefaults? newNotes,
+    InputSettings? input,
+    GestureSettings? gestures,
+    EditorSettings? editor,
+    ExportSettings? export,
   }) => AppSettings(
     storageMode: storageMode ?? this.storageMode,
     localFolderPath: localFolderPath ?? this.localFolderPath,
     watchFolder: watchFolder ?? this.watchFolder,
     showPdfs: showPdfs ?? this.showPdfs,
     paperColors: paperColors ?? this.paperColors,
+    nextcloud: nextcloud ?? this.nextcloud,
+    sync: sync ?? this.sync,
+    appearance: appearance ?? this.appearance,
+    newNotes: newNotes ?? this.newNotes,
+    input: input ?? this.input,
+    gestures: gestures ?? this.gestures,
+    editor: editor ?? this.editor,
+    export: export ?? this.export,
   );
 
+  /// Version 2 adds the grouped settings; version 1 files (the first five
+  /// keys only) still load, the new groups then have their defaults.
   Map<String, Object?> toJson() => {
-    'version': 1,
+    'version': 2,
     'storage_mode': storageMode?.name,
     'local_folder_path': localFolderPath,
     'watch_folder': watchFolder,
     'show_pdfs': showPdfs,
     'paper_colors': {for (final e in paperColors.entries) e.key: e.value.name},
+    'nextcloud': nextcloud.toJson(),
+    'sync': sync.toJson(),
+    'appearance': appearance.toJson(),
+    'new_notes': newNotes.toJson(),
+    'input': input.toJson(),
+    'gestures': gestures.toJson(),
+    'editor': editor.toJson(),
+    'export': export.toJson(),
   };
 
   /// Reads settings leniently: unknown keys are ignored and a wrong type
   /// falls back to the default, so that a damaged file never blocks the app.
   static AppSettings fromJson(Object? json) {
     if (json is! Map) return const AppSettings();
-    T? pick<T extends Enum>(List<T> values, Object? name) {
-      for (final v in values) {
-        if (v.name == name) return v;
-      }
-      return null;
-    }
-
-    final colors = <String, PaperColorMode>{};
-    final raw = json['paper_colors'];
-    if (raw is Map) {
-      raw.forEach((k, v) {
-        final mode = pick(PaperColorMode.values, v);
-        if (k is String && mode != null) colors[k] = mode;
-      });
-    }
     return AppSettings(
-      storageMode: pick(StorageMode.values, json['storage_mode']),
+      storageMode: pickEnum(StorageMode.values, json['storage_mode']),
       localFolderPath: json['local_folder_path'] is String
           ? json['local_folder_path'] as String
           : null,
@@ -96,7 +127,15 @@ class AppSettings {
           ? json['watch_folder'] as bool
           : true,
       showPdfs: json['show_pdfs'] is bool ? json['show_pdfs'] as bool : true,
-      paperColors: colors,
+      paperColors: pickEnumMap(PaperColorMode.values, json['paper_colors']),
+      nextcloud: NextcloudSettings.fromJson(json['nextcloud']),
+      sync: SyncSettings.fromJson(json['sync']),
+      appearance: AppearanceSettings.fromJson(json['appearance']),
+      newNotes: NewNoteDefaults.fromJson(json['new_notes']),
+      input: InputSettings.fromJson(json['input']),
+      gestures: GestureSettings.fromJson(json['gestures']),
+      editor: EditorSettings.fromJson(json['editor']),
+      export: ExportSettings.fromJson(json['export']),
     );
   }
 }

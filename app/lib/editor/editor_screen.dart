@@ -27,6 +27,8 @@ import '../ui/pdf_import.dart';
 import '../viewer/notices_screen.dart';
 import 'editor_session.dart';
 import 'image_import.dart';
+import '../settings/app_settings.dart';
+import '../settings/settings_scope.dart';
 import 'editor_toolbar.dart';
 import 'selection_style.dart';
 import 'editor_viewport.dart';
@@ -46,7 +48,7 @@ class EditorScreen extends StatefulWidget {
     required this.storage,
     required this.path,
     required this.token,
-    this.autosaveDelay = const Duration(seconds: 2),
+    this.autosaveDelay,
   });
 
   final Document document;
@@ -56,7 +58,9 @@ class EditorScreen extends StatefulWidget {
   final NoteStorage storage;
   final StoragePath path;
   final VersionToken token;
-  final Duration autosaveDelay;
+
+  /// Overrides the autosave delay of the settings; tests use it.
+  final Duration? autosaveDelay;
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -64,13 +68,17 @@ class EditorScreen extends StatefulWidget {
 
 class _EditorScreenState extends State<EditorScreen>
     with WidgetsBindingObserver {
+  /// The settings as they were when the editor opened.
+  late final AppSettings _settings = SettingsScope.read(context);
   late final NoteEditor _editor = NoteEditor(widget.document, widget.bytes);
   late final EditorSession _session = EditorSession(
     editor: _editor,
     storage: widget.storage,
     path: widget.path,
     token: widget.token,
-    autosaveDelay: widget.autosaveDelay,
+    autosaveDelay:
+        widget.autosaveDelay ??
+        Duration(seconds: _settings.editor.autosaveSeconds),
   );
   final _tools = ToolState();
   ToolStatePersistence? _toolSaver;
@@ -112,7 +120,16 @@ class _EditorScreenState extends State<EditorScreen>
     super.didChangeDependencies();
     if (_tiles != null) return;
     final toolStore = ToolStoreScope.maybeOf(context);
-    if (toolStore != null) _toolSaver = ToolStatePersistence(_tools, toolStore);
+    final fingerDraws = !_settings.input.onlyPenDraws;
+    if (toolStore != null && _settings.editor.rememberTool) {
+      final saver = ToolStatePersistence(_tools, toolStore);
+      _toolSaver = saver;
+      // The setting decides who draws; the toolbar switch changes it for
+      // this session only.
+      unawaited(saver.ready.then((_) => _tools.fingerDraws = fingerDraws));
+    } else {
+      _tools.fingerDraws = fingerDraws;
+    }
     final l10n = AppLocalizations.of(context);
     final images = ImageStore(
       document: widget.document,

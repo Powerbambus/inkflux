@@ -7,12 +7,29 @@ import 'package:inkflux_storage/inkflux_storage.dart';
 import '../l10n/app_localizations.dart';
 import '../settings/app_settings.dart';
 import '../settings/folder_service.dart';
+import '../settings/sync_interfaces.dart';
 import '../theme/ink_tokens.dart';
 import 'about_screen.dart';
+import 'appearance_settings.dart';
 import 'common.dart';
+import 'export_settings.dart';
+import 'nextcloud_settings.dart';
 import 'onboarding_screen.dart';
+import 'settings_widgets.dart';
+import 'sync_settings.dart';
+import 'writing_settings.dart';
 
-enum SettingsSection { storage, about }
+enum SettingsSection {
+  storage,
+  sync,
+  appearance,
+  newNotes,
+  input,
+  gestures,
+  editor,
+  export,
+  about,
+}
 
 /// Settings: where the notes are, folder options, and About. A sidebar on
 /// wide screens, a list on phones.
@@ -24,12 +41,17 @@ class SettingsScreen extends StatefulWidget {
     required this.folderPath,
     required this.folders,
     required this.onChangeFolder,
+    this.services = const StorageServices(),
   });
 
   final SettingsController settings;
   final NoteStorage storage;
   final String folderPath;
   final FolderService folders;
+
+  /// The services behind Nextcloud, cache and the storage switch (stubs by
+  /// default).
+  final StorageServices services;
 
   /// Starts the change of the notes folder (the app decides what happens).
   final VoidCallback onChangeFolder;
@@ -48,17 +70,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
       folderPath: widget.folderPath,
       folders: widget.folders,
       onChangeFolder: widget.onChangeFolder,
+      services: widget.services,
     ),
+    SettingsSection.sync => SyncSection(settings: widget.settings),
+    SettingsSection.appearance => AppearanceSection(settings: widget.settings),
+    SettingsSection.newNotes => NewNotesSection(settings: widget.settings),
+    SettingsSection.input => InputSection(settings: widget.settings),
+    SettingsSection.gestures => GesturesSection(settings: widget.settings),
+    SettingsSection.editor => EditorSection(settings: widget.settings),
+    SettingsSection.export => ExportSection(settings: widget.settings),
     SettingsSection.about => const AboutContent(),
   };
 
   String _label(AppLocalizations l10n, SettingsSection s) => switch (s) {
     SettingsSection.storage => l10n.settingsStorageSync,
+    SettingsSection.sync => l10n.settingsSync,
+    SettingsSection.appearance => l10n.settingsAppearance,
+    SettingsSection.newNotes => l10n.settingsNewNotes,
+    SettingsSection.input => l10n.settingsInput,
+    SettingsSection.gestures => l10n.settingsGestures,
+    SettingsSection.editor => l10n.settingsEditor,
+    SettingsSection.export => l10n.settingsExport,
     SettingsSection.about => l10n.settingsAbout,
   };
 
   IconData _icon(SettingsSection s) => switch (s) {
     SettingsSection.storage => Icons.cloud_sync_outlined,
+    SettingsSection.sync => Icons.sync,
+    SettingsSection.appearance => Icons.palette_outlined,
+    SettingsSection.newNotes => Icons.note_add_outlined,
+    SettingsSection.input => Icons.draw_outlined,
+    SettingsSection.gestures => Icons.pinch_outlined,
+    SettingsSection.editor => Icons.edit_note_outlined,
+    SettingsSection.export => Icons.ios_share_outlined,
     SettingsSection.about => Icons.info_outline,
   };
 
@@ -227,6 +271,7 @@ class StorageSettings extends StatelessWidget {
     required this.folderPath,
     required this.folders,
     required this.onChangeFolder,
+    this.services = const StorageServices(),
   });
 
   final SettingsController settings;
@@ -234,6 +279,7 @@ class StorageSettings extends StatelessWidget {
   final String folderPath;
   final FolderService folders;
   final VoidCallback onChangeFolder;
+  final StorageServices services;
 
   @override
   Widget build(BuildContext context) {
@@ -263,60 +309,64 @@ class StorageSettings extends StatelessWidget {
             const SizedBox(height: 26),
             SectionLabel(l10n.settingsStorageLabel),
             const SizedBox(height: 12),
-            StorageOptionCard(
-              icon: Icons.cloud_outlined,
-              title: l10n.storageNextcloud,
-              description: l10n.storageNextcloudDesc,
-              selected: false,
-              enabled: false,
-              badge: l10n.comingLater,
-            ),
-            const SizedBox(height: 14),
-            StorageOptionCard(
-              icon: Icons.smartphone_outlined,
-              title: l10n.storageDevice,
-              description: folders.storesInsideApp
-                  ? l10n.storageDeviceDescAndroid
-                  : l10n.storageDeviceDesc,
-              selected: true,
-              footer: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: t.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: t.border),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            folderPath,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
+            InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: s.storageMode == StorageMode.nextcloud
+                  ? () => confirmStorageSwitch(
+                      context,
+                      StorageMode.local,
+                      services,
+                    )
+                  : null,
+              child: StorageOptionCard(
+                icon: Icons.smartphone_outlined,
+                title: l10n.storageDevice,
+                description: folders.storesInsideApp
+                    ? l10n.storageDeviceDescAndroid
+                    : l10n.storageDeviceDesc,
+                selected: s.storageMode != StorageMode.nextcloud,
+                footer: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: t.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: t.border),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              folderPath,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          _FolderStats(storage: storage),
-                        ],
-                      ),
-                    ),
-                    if (folders.canChooseFolder)
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 36),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                            _FolderStats(storage: storage),
+                          ],
                         ),
-                        onPressed: onChangeFolder,
-                        icon: const Icon(Icons.folder_open_outlined, size: 18),
-                        label: Text(l10n.changeFolder),
                       ),
-                  ],
+                      if (folders.canChooseFolder)
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                          onPressed: onChangeFolder,
+                          icon: const Icon(
+                            Icons.folder_open_outlined,
+                            size: 18,
+                          ),
+                          label: Text(l10n.changeFolder),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -327,16 +377,51 @@ class StorageSettings extends StatelessWidget {
                 style: TextStyle(fontSize: 13, color: t.muted),
               ),
             ],
+            const SizedBox(height: 14),
+            InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: s.storageMode == StorageMode.nextcloud
+                  ? null
+                  : () => confirmStorageSwitch(
+                      context,
+                      StorageMode.nextcloud,
+                      services,
+                    ),
+              child: StorageOptionCard(
+                icon: Icons.cloud_outlined,
+                title: l10n.storageNextcloud,
+                description: l10n.storageNextcloudDesc,
+                selected: s.storageMode == StorageMode.nextcloud,
+                footer: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    NextcloudFields(settings: settings, services: services),
+                    if (s.storageMode == StorageMode.nextcloud) ...[
+                      const SizedBox(height: 14),
+                      SettingRow(
+                        title: l10n.clearCache,
+                        description: l10n.clearCacheDesc,
+                        control: OutlinedButton(
+                          onPressed: () =>
+                              runOrNotAvailable(context, services.cache.clear),
+                          child: Text(l10n.clearCache),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
             const SizedBox(height: 26),
             SectionLabel(l10n.settingsFolderLabel),
-            _SwitchRow(
+            SwitchRow(
               title: l10n.watchFolder,
               description: l10n.watchFolderDesc,
               value: s.watchFolder,
               onChanged: (v) =>
                   settings.update((c) => c.copyWith(watchFolder: v)),
             ),
-            _SwitchRow(
+            SwitchRow(
               title: l10n.showPdfs,
               description: l10n.showPdfsDesc,
               value: s.showPdfs,
@@ -361,43 +446,6 @@ class StorageSettings extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({
-    required this.title,
-    required this.description,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String title;
-  final String description;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.ink;
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: t.border)),
-      ),
-      child: SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(
-          title,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
-        ),
-        subtitle: Text(
-          description,
-          style: TextStyle(fontSize: 13, color: t.muted),
-        ),
-        value: value,
-        onChanged: onChanged,
-      ),
     );
   }
 }

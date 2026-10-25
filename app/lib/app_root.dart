@@ -13,6 +13,7 @@ import 'l10n/app_localizations.dart';
 import 'library/library_controller.dart';
 import 'settings/app_settings.dart';
 import 'settings/folder_service.dart';
+import 'settings/sync_interfaces.dart';
 import 'theme/ink_tokens.dart';
 import 'ui/exchange_actions.dart';
 import 'ui/library_screen.dart';
@@ -54,6 +55,8 @@ class AppRoot extends StatefulWidget {
     this.initialFile,
     this.reader = readFileFromDisk,
     this.now,
+    this.onSettingsReady,
+    this.services = const StorageServices(),
   });
 
   final SettingsStore settingsStore;
@@ -67,6 +70,13 @@ class AppRoot extends StatefulWidget {
 
   /// The clock of the library (for relative dates); tests pass their own.
   final DateTime Function()? now;
+
+  /// Called once the settings are loaded (the app theme depends on them).
+  final ValueChanged<SettingsController>? onSettingsReady;
+
+  /// The services behind Nextcloud, cache and the storage switch (stubs by
+  /// default).
+  final StorageServices services;
 
   @override
   State<AppRoot> createState() => _AppRootState();
@@ -115,6 +125,7 @@ class _AppRootState extends State<AppRoot> {
       await widget.settingsStore.load(),
     );
     _settings = settings;
+    widget.onSettingsReady?.call(settings);
     final path = settings.value.localFolderPath;
     if (settings.value.isConfigured && path != null) await _open(path);
     _pendingIncoming ??= await widget.exchange.takeInitialIncoming();
@@ -214,6 +225,7 @@ class _AppRootState extends State<AppRoot> {
           folderPath: session.path,
           folders: widget.folders,
           onChangeFolder: _changeFolder,
+          services: widget.services,
         ),
       ),
     );

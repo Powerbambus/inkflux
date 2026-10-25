@@ -62,6 +62,23 @@ void main() {
     });
   }
 
+  testWidgets('without the paper the pages carry no background', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final doc = load('synthetic-backgrounds.onf');
+      final withPaper = await export(doc);
+      final without = await exportDocumentAsPdf(
+        doc,
+        strings: RenderStrings.english,
+        unreadablePageTitle: 'Page cannot be read',
+        includePaper: false,
+      );
+      expect(pageCount(without), doc.pageCount);
+      expect(without.length, lessThan(withPaper.length));
+    });
+  });
+
   testWidgets('the page size is the size of the note page', (tester) async {
     await tester.runAsync(() async {
       final doc = load('synthetic-minimal.onf');

@@ -7,6 +7,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inkflux/settings/app_settings.dart';
+import 'package:inkflux/settings/settings_scope.dart';
 import 'package:inkflux/editor/editor_screen.dart';
 import 'package:inkflux/editor/tool_store.dart';
 import 'package:inkflux/exchange/file_exchange.dart';
@@ -55,6 +57,7 @@ Future<void> pumpEditor(
   bool confirmed = false,
   ToolStore? toolStore,
   FileExchange? exchange,
+  AppSettings? settings,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -76,16 +79,24 @@ Future<void> pumpEditor(
       theme: buildTheme(Brightness.light),
       home: ExchangeScopeIf(
         exchange: exchange,
-        child: ToolStoreScope(
-          store: toolStore,
-          child: Navigator(
-            onGenerateRoute: (_) => MaterialPageRoute<void>(
-              builder: (_) => EditorScreen(
-                document: doc,
-                bytes: h.bytes,
-                storage: h.storage,
-                path: notePath,
-                token: h.token,
+        child: SettingsScope(
+          notifier: settings == null
+              ? null
+              : SettingsController(MemorySettingsStore(settings), settings),
+          child: ToolStoreScope(
+            store: toolStore,
+            child: Navigator(
+              onGenerateRoute: (_) => MaterialPageRoute<void>(
+                builder: (_) => EditorScreen(
+                  document: doc,
+                  bytes: h.bytes,
+                  storage: h.storage,
+                  path: notePath,
+                  token: h.token,
+                  autosaveDelay: settings == null
+                      ? const Duration(seconds: 2)
+                      : null,
+                ),
               ),
             ),
           ),

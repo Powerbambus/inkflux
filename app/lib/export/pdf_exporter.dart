@@ -48,12 +48,14 @@ typedef PdfExportProgress = void Function(int done, int total);
 ///
 /// Pages are written one after the other and the event loop gets a turn
 /// between them. [unreadablePageTitle] heads the stand-in for a page that
-/// could not be read.
+/// could not be read. Without [includePaper] the pages have no paper color
+/// and no pattern.
 Future<Uint8List> exportDocumentAsPdf(
   Document doc, {
   required RenderStrings strings,
   required String unreadablePageTitle,
   PdfExportProgress? onProgress,
+  bool includePaper = true,
 }) async {
   // PDF 1.4 is the first version with transparency and blend modes; it also
   // keeps the objects out of compressed object streams, which makes the file
@@ -61,7 +63,7 @@ Future<Uint8List> exportDocumentAsPdf(
   final out = pdf.PdfDocument(version: pdf.PdfVersion.pdf_1_4);
   // The info object registers itself with the document.
   pdf.PdfInfo(out, title: doc.title, creator: 'InkFlux', producer: 'InkFlux');
-  final writer = _PageWriter(out, doc, strings);
+  final writer = _PageWriter(out, doc, strings, includePaper: includePaper);
   try {
     for (var i = 0; i < doc.pages.length; i++) {
       final page = doc.pages[i];
@@ -85,7 +87,14 @@ Future<Uint8List> exportDocumentAsPdf(
 }
 
 class _PageWriter {
-  _PageWriter(this._out, this._doc, this._strings);
+  _PageWriter(
+    this._out,
+    this._doc,
+    this._strings, {
+    required this.includePaper,
+  });
+
+  final bool includePaper;
 
   final pdf.PdfDocument _out;
   final Document _doc;
@@ -190,6 +199,7 @@ class _PageWriter {
   // Background (spec Section 6.3.2) -----------------------------------------
 
   void _background(PageContent page) {
+    if (!includePaper) return;
     final bg = page.background;
     final w = page.width.toDouble();
     final h = page.height.toDouble();

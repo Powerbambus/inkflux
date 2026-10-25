@@ -1483,11 +1483,17 @@
     "description": "Button that adds the PDF pages."
   },
   "toolLaser": "Laser pointer",
-  "@toolLaser": {"description": "Name of the tool that shows a pointer dot on the page without changing the note."},
+  "@toolLaser": {
+    "description": "Name of the tool that shows a pointer dot on the page without changing the note."
+  },
   "menuFullscreen": "Fullscreen",
-  "@menuFullscreen": {"description": "Menu entry and button that hide the bars and show the page alone."},
+  "@menuFullscreen": {
+    "description": "Menu entry and button that hide the bars and show the page alone."
+  },
   "fullscreenExit": "Exit fullscreen",
-  "@fullscreenExit": {"description": "Button that brings the bars back."},
+  "@fullscreenExit": {
+    "description": "Button that brings the bars back."
+  },
   "pageCannotBeCopied": "This page cannot be copied.",
   "@pageCannotBeCopied": {
     "description": "Message for an unreadable page."
@@ -1499,5 +1505,306 @@
   "nextPage": "Next page",
   "@nextPage": {
     "description": "Tooltip of the button to the next page."
+  },
+  "settingsAppearance": "Appearance",
+  "@settingsAppearance": {
+    "description": "Settings section."
+  },
+  "appearanceTitle": "Appearance",
+  "@appearanceTitle": {
+    "description": "Heading of the appearance settings."
+  },
+  "appearanceIntro": "How the app looks on this device.",
+  "@appearanceIntro": {
+    "description": "Intro of the appearance settings."
+  },
+  "themeLabel": "Theme",
+  "@themeLabel": {
+    "description": "Name of the theme setting."
+  },
+  "themeSystem": "System",
+  "@themeSystem": {
+    "description": "Theme: follow the system."
+  },
+  "themeLight": "Light",
+  "@themeLight": {
+    "description": "Theme."
+  },
+  "themeDark": "Dark",
+  "@themeDark": {
+    "description": "Theme."
+  },
+  "themeHelp": "In dark mode the interface and the default paper are shown dark.",
+  "@themeHelp": {
+    "description": "Hint under the theme setting."
+  },
+  "aboutOnfVersion": "Supported ONF version {version}",
+  "@aboutOnfVersion": {
+    "description": "Line on the About screen.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "nextcloudFieldsTitle": "Nextcloud account",
+  "@nextcloudFieldsTitle": {
+    "description": "Heading of the Nextcloud fields."
+  },
+  "nextcloudServerUrl": "Server address",
+  "@nextcloudServerUrl": {
+    "description": "Field label."
+  },
+  "nextcloudUsername": "User name",
+  "@nextcloudUsername": {
+    "description": "Field label."
+  },
+  "nextcloudAppPassword": "App password",
+  "@nextcloudAppPassword": {
+    "description": "Field label."
+  },
+  "nextcloudAppPasswordHelp": "Kept in the system keystore, never in the settings file.",
+  "@nextcloudAppPasswordHelp": {
+    "description": "Hint under the app password field."
+  },
+  "nextcloudSavePassword": "Save password",
+  "@nextcloudSavePassword": {
+    "description": "Button."
+  },
+  "nextcloudBaseFolder": "Folder on the server",
+  "@nextcloudBaseFolder": {
+    "description": "Field label."
+  },
+  "testConnection": "Test connection",
+  "@testConnection": {
+    "description": "Button."
+  },
+  "clearCache": "Clear cache",
+  "@clearCache": {
+    "description": "Button, only in Nextcloud mode."
+  },
+  "clearCacheDesc": "Removes the local copies of your Nextcloud notes.",
+  "@clearCacheDesc": {
+    "description": "Hint next to the clear cache button."
+  },
+  "notAvailableYet": "This is not available yet.",
+  "@notAvailableYet": {
+    "description": "Message for a function that is not implemented."
+  },
+  "connectionOk": "Connected.",
+  "@connectionOk": {
+    "description": "Result of the connection test."
+  },
+  "connectionUnreachable": "The server cannot be reached.",
+  "@connectionUnreachable": {
+    "description": "Result of the connection test."
+  },
+  "connectionUnauthorized": "User name or app password is wrong.",
+  "@connectionUnauthorized": {
+    "description": "Result of the connection test."
+  },
+  "connectionNotNextcloud": "This address is not a Nextcloud server.",
+  "@connectionNotNextcloud": {
+    "description": "Result of the connection test."
+  },
+  "switchStorageTitle": "Switch storage?",
+  "@switchStorageTitle": {
+    "description": "Title of the confirmation dialog."
+  },
+  "switchToNextcloudBody": "Your notes will be kept in Nextcloud and a copy stays on this device.",
+  "@switchToNextcloudBody": {
+    "description": "Body of the confirmation dialog."
+  },
+  "switchToDeviceBody": "Your notes will be kept only on this device. The Nextcloud copy is not changed.",
+  "@switchToDeviceBody": {
+    "description": "Body of the confirmation dialog."
+  },
+  "switchStorageConfirm": "Switch",
+  "@switchStorageConfirm": {
+    "description": "Confirm button."
+  },
+  "settingsSync": "Sync",
+  "@settingsSync": {
+    "description": "Settings section."
+  },
+  "syncTitle": "Sync",
+  "@syncTitle": {
+    "description": "Heading."
+  },
+  "syncIntro": "These settings apply in Nextcloud mode.",
+  "@syncIntro": {
+    "description": "Intro of the sync settings."
+  },
+  "syncModeLabel": "Sync",
+  "@syncModeLabel": {
+    "description": "Name of the sync mode setting."
+  },
+  "syncAutomatic": "Automatic",
+  "@syncAutomatic": {
+    "description": "Sync mode."
+  },
+  "syncManual": "Manual",
+  "@syncManual": {
+    "description": "Sync mode."
+  },
+  "conflictLabel": "When both sides changed",
+  "@conflictLabel": {
+    "description": "Name of the conflict setting."
+  },
+  "conflictKeepBoth": "Keep both copies",
+  "@conflictKeepBoth": {
+    "description": "Conflict behavior."
+  },
+  "conflictNewerWins": "Newer wins",
+  "@conflictNewerWins": {
+    "description": "Conflict behavior."
+  },
+  "conflictHelp": "What happens to a note that changed here and on the server.",
+  "@conflictHelp": {
+    "description": "Hint under the conflict setting."
+  },
+  "settingsNewNotes": "New notes",
+  "@settingsNewNotes": {
+    "description": "Settings section."
+  },
+  "newNotesTitle": "New notes",
+  "@newNotesTitle": {
+    "description": "Heading."
+  },
+  "newNotesIntro": "What the new-note dialog starts with. You can still change it for each note.",
+  "@newNotesIntro": {
+    "description": "Intro."
+  },
+  "paperFollowsTheme": "Follows theme",
+  "@paperFollowsTheme": {
+    "description": "Default paper: blank paper in the color of the theme."
+  },
+  "settingsInput": "Pen & input",
+  "@settingsInput": {
+    "description": "Settings section."
+  },
+  "inputTitle": "Pen & input",
+  "@inputTitle": {
+    "description": "Heading."
+  },
+  "inputIntro": "How the pen and your fingers behave when you write.",
+  "@inputIntro": {
+    "description": "Intro."
+  },
+  "onlyPenDrawsLabel": "Only the pen draws",
+  "@onlyPenDrawsLabel": {
+    "description": "Setting."
+  },
+  "onlyPenDrawsDesc": "Fingers scroll and zoom, so a resting palm does not draw. The toolbar switch changes it for the open note only.",
+  "@onlyPenDrawsDesc": {
+    "description": "Hint."
+  },
+  "smoothingLabel": "Pen smoothing",
+  "@smoothingLabel": {
+    "description": "Setting."
+  },
+  "smoothingDesc": "0 follows the pen exactly, 10 smooths the most. Saved, but not active yet.",
+  "@smoothingDesc": {
+    "description": "Hint."
+  },
+  "eraserModeLabel": "Eraser",
+  "@eraserModeLabel": {
+    "description": "Setting."
+  },
+  "eraserWholeStroke": "Whole stroke",
+  "@eraserWholeStroke": {
+    "description": "Eraser mode."
+  },
+  "eraserPartialStroke": "Part of a stroke",
+  "@eraserPartialStroke": {
+    "description": "Eraser mode."
+  },
+  "eraserModeDesc": "Saved, but not active yet: the eraser removes whole strokes.",
+  "@eraserModeDesc": {
+    "description": "Hint."
+  },
+  "settingsGestures": "Gestures",
+  "@settingsGestures": {
+    "description": "Settings section."
+  },
+  "gesturesTitle": "Gestures",
+  "@gesturesTitle": {
+    "description": "Heading."
+  },
+  "gesturesIntro": "Limits for zooming a note.",
+  "@gesturesIntro": {
+    "description": "Intro."
+  },
+  "zoomMinLabel": "Smallest zoom",
+  "@zoomMinLabel": {
+    "description": "Setting."
+  },
+  "zoomMinDesc": "As a fraction of the zoom that fits the page width.",
+  "@zoomMinDesc": {
+    "description": "Hint."
+  },
+  "zoomMaxLabel": "Largest zoom",
+  "@zoomMaxLabel": {
+    "description": "Setting."
+  },
+  "zoomMaxDesc": "As a multiple of the page at its natural size.",
+  "@zoomMaxDesc": {
+    "description": "Hint."
+  },
+  "settingsEditor": "Editor",
+  "@settingsEditor": {
+    "description": "Settings section."
+  },
+  "editorTitle": "Editor",
+  "@editorTitle": {
+    "description": "Heading."
+  },
+  "editorIntro": "Saving and remembering.",
+  "@editorIntro": {
+    "description": "Intro."
+  },
+  "autosaveLabel": "Autosave delay",
+  "@autosaveLabel": {
+    "description": "Setting."
+  },
+  "autosaveDesc": "Seconds between your last change and the automatic save.",
+  "@autosaveDesc": {
+    "description": "Hint."
+  },
+  "rememberToolLabel": "Remember the last tool",
+  "@rememberToolLabel": {
+    "description": "Setting."
+  },
+  "rememberToolDesc": "Tool, color and width come back at the next start.",
+  "@rememberToolDesc": {
+    "description": "Hint."
+  },
+  "settingsExport": "Export",
+  "@settingsExport": {
+    "description": "Settings section."
+  },
+  "exportSettingsTitle": "Export",
+  "@exportSettingsTitle": {
+    "description": "Heading."
+  },
+  "exportSettingsIntro": "Defaults for exporting notes.",
+  "@exportSettingsIntro": {
+    "description": "Intro."
+  },
+  "exportFormatLabel": "Default format",
+  "@exportFormatLabel": {
+    "description": "Setting."
+  },
+  "exportFormatDesc": "Only PDF can be exported so far.",
+  "@exportFormatDesc": {
+    "description": "Hint."
+  },
+  "exportIncludePaperLabel": "Include the paper",
+  "@exportIncludePaperLabel": {
+    "description": "Setting."
+  },
+  "exportIncludePaperDesc": "Off: the exported pages have no paper color or pattern.",
+  "@exportIncludePaperDesc": {
+    "description": "Hint."
   }
 }

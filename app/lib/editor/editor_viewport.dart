@@ -15,11 +15,12 @@ import '../render/ink_renderer.dart';
 import '../render/units.dart';
 import '../theme/ink_tokens.dart';
 import 'tile_cache.dart';
+import '../settings/app_settings.dart';
+import '../settings/settings_scope.dart';
 import 'tool_state.dart';
 
 const _gap = 24.0;
 const _margin = 16.0;
-const _maxZoom = 8.0;
 
 // SPEC-AMBIGUITY: see DocumentViewport; the same A4 placeholder is used for
 // a page whose size is unknown.
@@ -733,7 +734,11 @@ class EditorViewportState extends State<EditorViewport>
   double get _fitZoom =>
       ((_size.width - 2 * _margin) / _contentWidth).clamp(0.05, _maxZoom);
 
-  double get _minZoom => _fitZoom * 0.5;
+  GestureSettings get _gestures => SettingsScope.read(context).gestures;
+
+  double get _maxZoom => _gestures.zoomMax;
+
+  double get _minZoom => _fitZoom * _gestures.zoomMin;
 
   _View _clamp(double zoom, Offset offset) {
     final z = zoom.clamp(_minZoom, _maxZoom);
