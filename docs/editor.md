@@ -66,10 +66,22 @@ all pages; asks first), plus add a page, insert a blank page after a chosen
 one, select all, and undo and redo. A long press on a page in the overview
 picks it up, and dropping it on another page puts it at that place.
 
+## Selecting and moving
+
+The Select tool draws a lasso; strokes and shapes with at least half of their
+points inside are selected (`NoteEditor.inkInPolygon`). A tap without a drag
+selects the ink under it, a tap beside it ends the selection, as does another
+tool or Escape. A box shows the selection; dragging inside it moves it, and
+the move stays on the page. A whole drag is one step of the history
+(`MoveInk`; `NoteEditor.moveInk` merges the moves of a group), and the moved
+ink keeps its place in the drawing order. A bar at the top shows the count and
+has Delete (also the Delete key) and Clear. Undo and redo end the selection.
+Only ink can be selected; text and images are not editable yet.
+
 ## Toolbar
 
-Three round, icon-only tool buttons: Pen (the brush chosen last: Ballpoint,
-Fountain or Pencil), Highlighter, Eraser; the selected one is filled with the
+Four round, icon-only tool buttons: Pen (the brush chosen last: Ballpoint,
+Fountain or Pencil), Highlighter, Eraser, Select; the selected one is filled with the
 accent. Tapping the selected button opens the settings: brush, colour, width,
 "Draw with finger". On wide screens the colours and three widths of the tool
 are in the bar itself. On a phone the bar floats at the bottom; its colour

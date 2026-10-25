@@ -222,6 +222,79 @@ class NoteEditor {
     return hits;
   }
 
+  /// The ink of [pageIndex] that a lasso around [polygon] (coord units)
+  /// holds: the elements with at least half of their points inside.
+  List<Ink> inkInPolygon(int pageIndex, List<(double, double)> polygon) {
+    if (polygon.length < 3) return const [];
+    final hits = <Ink>[];
+    for (final layer in pages[pageIndex].layers) {
+      for (final ink in layer.ink) {
+        var inside = 0;
+        var total = 0;
+        for (final (x, y) in ink.samplePoints) {
+          total++;
+          if (polygonContains(polygon, x, y)) inside++;
+        }
+        if (total > 0 && inside * 2 >= total) hits.add(ink);
+      }
+    }
+    return hits;
+  }
+
+  /// Moves [targets] on [pageIndex] by ([dx], [dy]) coord units and records
+  /// it for undo; returns the moved elements (copies: the ones in [targets]
+  /// are no longer on the page). Ink that is not on the page is ignored.
+  ///
+  /// Within a group, moving the same elements again merges into the move
+  /// before it, so a drag is one small command, not one per pointer event.
+  List<Ink> moveInk(int pageIndex, Iterable<Ink> targets, int dx, int dy) {
+    _checkEditable(pageIndex);
+    final wanted = Set<Ink>.identity()..addAll(targets);
+    final items = <({int layer, int position, Ink before, Ink after})>[];
+    for (final layer in pages[pageIndex].layers) {
+      for (var i = 0; i < layer.ink.length; i++) {
+        final ink = layer.ink[i];
+        if (wanted.contains(ink)) {
+          items.add((
+            layer: layer.number,
+            position: i,
+            before: ink,
+            after: ink.translated(dx, dy),
+          ));
+        }
+      }
+    }
+    if (items.isEmpty) return const [];
+    if (dx == 0 && dy == 0) return [for (final i in items) i.before];
+    final group = _group;
+    if (group != null && group.isNotEmpty && group.last is MoveInk) {
+      final last = group.last as MoveInk;
+      final byAfter = {for (final m in last.items) m.after: m};
+      if (last.pageIndex == pageIndex &&
+          last.items.length == items.length &&
+          items.every((m) => byAfter.containsKey(m.before))) {
+        // Same elements: one move from where they were at the start.
+        final merged = MoveInk(pageIndex, [
+          for (final m in items)
+            (
+              layer: m.layer,
+              position: m.position,
+              before: byAfter[m.before]!.before,
+              after: m.after,
+            ),
+        ]);
+        group[group.length - 1] = merged;
+        // The area of the last step has to be drawn again as well.
+        _emit([...MoveInk(pageIndex, items).apply(pages)]);
+        return [for (final m in items) m.after];
+      }
+    }
+    final command = MoveInk(pageIndex, items);
+    _emit(command.apply(pages));
+    _record(command);
+    return [for (final m in items) m.after];
+  }
+
   // --- pages ---------------------------------------------------------------
 
   /// Whether pages can be added, removed and moved. Not for a file of a

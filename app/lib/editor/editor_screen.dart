@@ -65,6 +65,7 @@ class _EditorScreenState extends State<EditorScreen>
   final _tools = ToolState();
   ToolStatePersistence? _toolSaver;
   final _currentPage = ValueNotifier<int>(1);
+  final _selectionCount = ValueNotifier<int>(0);
   final _viewport = GlobalKey<EditorViewportState>();
   late final List<DocumentNotice> _notices = [...widget.document.notices];
   ImageStore? _images;
@@ -142,6 +143,7 @@ class _EditorScreenState extends State<EditorScreen>
     unawaited(_toolSaver?.dispose());
     _tools.dispose();
     _currentPage.dispose();
+    _selectionCount.dispose();
     _editor.dispose();
     super.dispose();
   }
@@ -535,6 +537,47 @@ class _EditorScreenState extends State<EditorScreen>
     );
   }
 
+  /// What can be done with the selected ink: delete it, or end the selection.
+  Widget _selectionBar(AppLocalizations l10n) {
+    final t = context.ink;
+    return ValueListenableBuilder<int>(
+      valueListenable: _selectionCount,
+      builder: (context, count, _) {
+        if (count == 0) return const SizedBox.shrink();
+        return Material(
+          key: const Key('selection-bar'),
+          color: t.surface,
+          elevation: 4,
+          shape: StadiumBorder(side: BorderSide(color: t.border)),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 16, right: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  l10n.selectionCount(count),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                IconButton(
+                  key: const Key('selection-delete'),
+                  tooltip: l10n.selectionDelete,
+                  onPressed: () => _viewport.currentState?.deleteSelection(),
+                  icon: InkIcon(InkIcons.trash, color: t.danger),
+                ),
+                IconButton(
+                  key: const Key('selection-clear'),
+                  tooltip: l10n.selectionClear,
+                  onPressed: () => _viewport.currentState?.clearSelection(),
+                  icon: InkIcon(InkIcons.close, color: t.textSecondary),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _pageNavigator(AppLocalizations l10n) {
     final scheme = Theme.of(context).colorScheme;
     // The buttons depend on the page in view, which changes without a build
@@ -624,6 +667,10 @@ class _EditorScreenState extends State<EditorScreen>
             shift: true,
           ): _redo,
           const SingleActivator(LogicalKeyboardKey.keyY, control: true): _redo,
+          const SingleActivator(LogicalKeyboardKey.delete): () =>
+              _viewport.currentState?.deleteSelection(),
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              _viewport.currentState?.clearSelection(),
         },
         child: Focus(
           autofocus: true,
@@ -778,9 +825,16 @@ class _EditorScreenState extends State<EditorScreen>
                                 tools: _tools,
                                 unreadableTitle: l10n.unreadablePageTitle,
                                 unreadableDetail: l10n.unreadablePageDetail,
+                                selectionCount: _selectionCount,
                                 onCurrentPage: (n) => _currentPage.value = n,
                                 onReadOnlyPage: _onReadOnlyPage,
                               ),
+                            ),
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              top: 12,
+                              child: Center(child: _selectionBar(l10n)),
                             ),
                             Positioned(
                               left: 0,

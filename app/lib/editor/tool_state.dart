@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:inkflux_core/inkflux_core.dart';
 
 /// What the pen does when it touches the page.
-enum EditorTool { ballpoint, fountain, pencil, highlighter, eraser }
+enum EditorTool { ballpoint, fountain, pencil, highlighter, eraser, select }
 
 /// The brushes behind the pen button of the toolbar.
 const brushes = [EditorTool.ballpoint, EditorTool.fountain, EditorTool.pencil];
@@ -20,7 +20,7 @@ extension EditorToolPen on EditorTool {
     EditorTool.fountain => PenTool.fountain,
     EditorTool.pencil => PenTool.pencil,
     EditorTool.highlighter => PenTool.highlighter,
-    EditorTool.eraser => null,
+    EditorTool.eraser || EditorTool.select => null,
   };
 }
 

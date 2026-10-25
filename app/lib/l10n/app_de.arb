@@ -235,6 +235,10 @@
   "movePageAction": "Verschieben",
   "movePageUp": "Nach oben",
   "movePageDown": "Nach unten",
+  "toolSelect": "Auswahl",
+  "selectionCount": "{count, plural, =1{1 Element ausgewählt} other{{count} Elemente ausgewählt}}",
+  "selectionDelete": "Auswahl löschen",
+  "selectionClear": "Auswahl aufheben",
   "pageCannotBeCopied": "Diese Seite lässt sich nicht kopieren.",
   "previousPage": "Vorherige Seite",
   "nextPage": "Nächste Seite"

@@ -1228,6 +1228,27 @@
   "@movePageDown": {
     "description": "Menu entry of a page in the page strip: one place back."
   },
+  "toolSelect": "Select",
+  "@toolSelect": {
+    "description": "Name of the tool that selects ink with a lasso and moves it."
+  },
+  "selectionCount": "{count, plural, =1{1 element selected} other{{count} elements selected}}",
+  "@selectionCount": {
+    "description": "Shown while ink is selected.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectionDelete": "Delete selection",
+  "@selectionDelete": {
+    "description": "Button that deletes the selected ink."
+  },
+  "selectionClear": "Clear selection",
+  "@selectionClear": {
+    "description": "Button that ends the selection."
+  },
   "pageCannotBeCopied": "This page cannot be copied.",
   "@pageCannotBeCopied": {
     "description": "Message for an unreadable page."

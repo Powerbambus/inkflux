@@ -5,13 +5,14 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Ink;
 import 'package:flutter/services.dart';
 import 'package:inkflux_core/inkflux_core.dart';
 
 import '../render/asset_renderer.dart';
 import '../render/ink_renderer.dart';
 import '../render/units.dart';
+import '../theme/ink_tokens.dart';
 import 'tile_cache.dart';
 import 'tool_state.dart';
 
@@ -36,6 +37,9 @@ const _eraserRadiusPx = 10.0;
 /// - The inverted end of a stylus, and a stylus with a side button pressed,
 ///   erase. The S Pen reports its one button as the primary stylus button
 ///   (spike, section 4); other pens use the secondary one.
+/// - The select tool draws a lasso around ink to select it; dragging inside
+///   the selection moves it (one step in the history), a tap selects the
+///   ink under it.
 /// - A cancelled pointer discards the stroke it was drawing.
 /// - A page that cannot be edited is not drawn on; [onReadOnlyPage] is called.
 class EditorViewport extends StatefulWidget {
@@ -48,6 +52,7 @@ class EditorViewport extends StatefulWidget {
     required this.unreadableDetail,
     required this.onCurrentPage,
     required this.onReadOnlyPage,
+    this.selectionCount,
   });
 
   final NoteEditor editor;
@@ -61,6 +66,9 @@ class EditorViewport extends StatefulWidget {
 
   /// A pen touched a page that cannot be edited.
   final void Function(int pageIndex, ReadOnlyReason reason) onReadOnlyPage;
+
+  /// Told how many elements are selected (the select tool).
+  final ValueNotifier<int>? selectionCount;
 
   @override
   State<EditorViewport> createState() => EditorViewportState();
@@ -120,6 +128,18 @@ class EditorViewportState extends State<EditorViewport> {
   _Live? _stroke;
   bool _erasing = false;
 
+  // The select tool: the selected ink, the lasso, and a move in progress.
+  int _selectionPage = -1;
+  List<Ink> _selection = const [];
+  List<Offset>? _lasso;
+  int _lassoPage = -1;
+  Offset _lassoStartScreen = Offset.zero;
+  bool _moving = false;
+  Offset _moveStart = Offset.zero;
+  InkBounds? _moveBounds;
+  int _movedX = 0;
+  int _movedY = 0;
+
   // A middle-button drag pans.
   int? _panPointer;
 
@@ -130,12 +150,53 @@ class EditorViewportState extends State<EditorViewport> {
   double get zoom => _view.value.zoom;
 
   late final StreamSubscription<void> _structureSubscription;
+  late final StreamSubscription<EditChange> _changeSubscription;
 
   @override
   void initState() {
     super.initState();
     _layoutPages();
     _structureSubscription = widget.editor.structure.listen((_) => _relayout());
+    _changeSubscription = widget.editor.changes.listen(_onEdit);
+    widget.tools.addListener(_onTool);
+  }
+
+  void _onTool() {
+    if (widget.tools.tool != EditorTool.select && _selection.isNotEmpty) {
+      clearSelection();
+    }
+  }
+
+  /// An edit that the selection did not make (undo, a stroke): ink that is
+  /// not on the page any more cannot stay selected.
+  void _onEdit(EditChange change) {
+    if (_moving || _selection.isEmpty || change.pageIndex != _selectionPage) {
+      return;
+    }
+    final onPage = Set<Ink>.identity()
+      ..addAll(widget.editor.pages[_selectionPage].allInk);
+    final still = [
+      for (final i in _selection)
+        if (onPage.contains(i)) i,
+    ];
+    if (still.length != _selection.length) _setSelection(_selectionPage, still);
+  }
+
+  void _setSelection(int page, List<Ink> ink) {
+    _selectionPage = ink.isEmpty ? -1 : page;
+    _selection = ink;
+    widget.selectionCount?.value = ink.length;
+    _live.bump();
+  }
+
+  /// Ends the selection.
+  void clearSelection() => _setSelection(-1, const []);
+
+  /// Deletes the selected ink as one step.
+  void deleteSelection() {
+    if (_selection.isEmpty) return;
+    widget.editor.eraseInk(_selectionPage, _selection);
+    clearSelection();
   }
 
   /// The page list changed: lay out again, keep the view where it is as far
@@ -145,6 +206,9 @@ class EditorViewportState extends State<EditorViewport> {
     _stroke = null;
     _penPointer = null;
     _erasing = false;
+    _lasso = null;
+    _moving = false;
+    clearSelection();
     setState(() {
       _layoutPages();
       _reportedPage = 0;
@@ -157,6 +221,8 @@ class EditorViewportState extends State<EditorViewport> {
   @override
   void dispose() {
     unawaited(_structureSubscription.cancel());
+    unawaited(_changeSubscription.cancel());
+    widget.tools.removeListener(_onTool);
     _view.dispose();
     _live.dispose();
     super.dispose();
@@ -333,7 +399,11 @@ class EditorViewportState extends State<EditorViewport> {
     _penPointer = e.pointer;
     // A finger that was panning stops when the pen goes down.
     _touches.clear();
-    if (_isEraser(e)) {
+    if (widget.tools.tool == EditorTool.select && !_isEraser(e)) {
+      // `_stroke` only says that a pen is down; the lasso is its own state.
+      _stroke = _Live(page, 0);
+      _beginSelect(page, e.localPosition);
+    } else if (_isEraser(e)) {
       _erasing = true;
       widget.editor.beginGroup('Erase');
       final live = _Live(page, 0);
@@ -347,6 +417,97 @@ class EditorViewportState extends State<EditorViewport> {
       _addPoint(live, e);
       _live.bump();
     }
+  }
+
+  // --- select tool ---------------------------------------------------------
+
+  void _beginSelect(int page, Offset screen) {
+    _lassoStartScreen = screen;
+    final bounds = page == _selectionPage ? boundsOfAll(_selection) : null;
+    final at = _toPage(page, screen);
+    final slop = 12 / (_view.value.zoom * logicalPxPerCoord);
+    if (bounds != null && bounds.inflate(slop).contains(at.dx, at.dy)) {
+      // A drag inside the selection moves it.
+      _moving = true;
+      _moveStart = at;
+      _moveBounds = bounds;
+      _movedX = 0;
+      _movedY = 0;
+      widget.editor.beginGroup('Move');
+    } else {
+      _lassoPage = page;
+      _lasso = [screen];
+      clearSelection();
+    }
+    _live.bump();
+  }
+
+  void _moveSelect(Offset screen) {
+    if (_moving) {
+      final page = widget.editor.pages[_selectionPage];
+      final b = _moveBounds!;
+      final at = _toPage(_selectionPage, screen) - _moveStart;
+      // The selection stays on the page.
+      final x = at.dx.round().clamp(
+        math.min(0, (-b.left).ceil()),
+        math.max(0, (page.width - b.right).floor()),
+      ) as int;
+      final y = at.dy.round().clamp(
+        math.min(0, (-b.top).ceil()),
+        math.max(0, (page.height - b.bottom).floor()),
+      ) as int;
+      if (x != _movedX || y != _movedY) {
+        final moved = widget.editor.moveInk(
+          _selectionPage,
+          _selection,
+          x - _movedX,
+          y - _movedY,
+        );
+        _movedX = x;
+        _movedY = y;
+        _selection = moved;
+        _live.bump();
+      }
+    } else {
+      _lasso?.add(screen);
+      _live.bump();
+    }
+  }
+
+  void _endSelect({required bool cancelled}) {
+    if (_moving) {
+      _moving = false;
+      widget.editor.endGroup();
+      _moveBounds = null;
+    } else if (_lasso != null) {
+      final lasso = _lasso!;
+      _lasso = null;
+      if (!cancelled) _finishLasso(lasso);
+    }
+    _live.bump();
+  }
+
+  void _finishLasso(List<Offset> lasso) {
+    final page = _lassoPage;
+    final travelled = lasso.fold<double>(
+      0,
+      (sum, p) => math.max(sum, (p - _lassoStartScreen).distance),
+    );
+    final ink = travelled < 6
+        // A tap: the ink under it.
+        ? widget.editor
+              .inkAt(
+                page,
+                _toPage(page, _lassoStartScreen).dx,
+                _toPage(page, _lassoStartScreen).dy,
+                8 / (_view.value.zoom * logicalPxPerCoord),
+              )
+              .take(1)
+              .toList()
+        : widget.editor.inkInPolygon(page, [
+            for (final p in lasso) (_toPage(page, p).dx, _toPage(page, p).dy),
+          ]);
+    _setSelection(page, ink);
   }
 
   void _addPoint(_Live live, PointerEvent e) {
@@ -400,7 +561,9 @@ class EditorViewportState extends State<EditorViewport> {
     }
     if (e.pointer == _penPointer) {
       final live = _stroke!;
-      if (_erasing) {
+      if (_selecting) {
+        _moveSelect(e.localPosition);
+      } else if (_erasing) {
         _eraseAt(live, e.localPosition);
       } else {
         _addPoint(live, e);
@@ -419,7 +582,9 @@ class EditorViewportState extends State<EditorViewport> {
       _panPointer = null;
     } else if (e.pointer == _penPointer) {
       final live = _stroke!;
-      if (_erasing) {
+      if (_selecting) {
+        _endSelect(cancelled: false);
+      } else if (_erasing) {
         widget.editor.endGroup();
       } else {
         _addPoint(live, e);
@@ -437,12 +602,19 @@ class EditorViewportState extends State<EditorViewport> {
     } else if (e.pointer == _penPointer) {
       // The system took the pointer (a palm, a gesture): the stroke is not
       // finished and is dropped. Erasing that was done stays and is one step.
-      if (_erasing) widget.editor.endGroup();
+      if (_selecting) {
+        _endSelect(cancelled: true);
+      } else if (_erasing) {
+        widget.editor.endGroup();
+      }
       _endPen();
     } else if (_touches.remove(e.pointer) != null) {
       _restartTouchGesture();
     }
   }
+
+  /// Whether the pen that is down uses the select tool.
+  bool get _selecting => _moving || _lasso != null;
 
   void _endPen() {
     _penPointer = null;
@@ -537,6 +709,13 @@ class EditorViewportState extends State<EditorViewport> {
                 view: _view,
                 live: _live,
                 liveStroke: () => _stroke,
+                selection: () => (
+                  page: _selectionPage,
+                  bounds: _selectionPage < 0 ? null : boundsOfAll(_selection),
+                  lassoPage: _lassoPage,
+                  lasso: _lasso,
+                ),
+                accent: context.ink.accent,
                 erasing: () => _erasing,
                 devicePixelRatio: dpr,
                 unreadableTitle: widget.unreadableTitle,
@@ -561,6 +740,8 @@ class _EditorPainter extends CustomPainter {
     required this.view,
     required this.live,
     required this.liveStroke,
+    required this.selection,
+    required this.accent,
     required this.erasing,
     required this.devicePixelRatio,
     required this.unreadableTitle,
@@ -576,6 +757,10 @@ class _EditorPainter extends CustomPainter {
   final ValueNotifier<_View> view;
   final _Repaint live;
   final _Live? Function() liveStroke;
+  final ({int page, InkBounds? bounds, int lassoPage, List<Offset>? lasso})
+  Function()
+  selection;
+  final Color accent;
   final bool Function() erasing;
   final double devicePixelRatio;
   final String Function(int) unreadableTitle;
@@ -596,6 +781,7 @@ class _EditorPainter extends CustomPainter {
     final worldBottom = (size.height - v.offset.dy) / v.zoom;
     final pixelsPerCoord = v.zoom * logicalPxPerCoord * devicePixelRatio;
     final stroke = liveStroke();
+    final sel = selection();
 
     // The page list may have changed since the layout (until the next build).
     final count = math.min(boxes.length, editor.pages.length);
@@ -653,6 +839,7 @@ class _EditorPainter extends CustomPainter {
             canvas.restore();
           }
         }
+        _paintSelection(canvas, i, sel, v, left, box.top);
       } else {
         final state = page.unreadable!;
         paintUnreadablePage(
@@ -665,6 +852,65 @@ class _EditorPainter extends CustomPainter {
       canvas.restore();
     }
     canvas.restore();
+  }
+
+  /// The box around the selection, and the lasso that is being drawn.
+  void _paintSelection(
+    Canvas canvas,
+    int i,
+    ({int page, InkBounds? bounds, int lassoPage, List<Offset>? lasso}) sel,
+    _View v,
+    double left,
+    double top,
+  ) {
+    // One logical pixel, in coord units.
+    final px = 1 / (v.zoom * logicalPxPerCoord);
+    final bounds = sel.bounds;
+    if (sel.page == i && bounds != null) {
+      final r = Rect.fromLTRB(
+        bounds.left,
+        bounds.top,
+        bounds.right,
+        bounds.bottom,
+      ).inflate(4 * px);
+      canvas
+        ..drawRect(r, Paint()..color = accent.withValues(alpha: 0.08))
+        ..drawRect(
+          r,
+          Paint()
+            ..color = accent
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5 * px,
+        );
+    }
+    final lasso = sel.lasso;
+    if (sel.lassoPage == i && lasso != null && lasso.length > 1) {
+      // The lasso points are screen positions: back to this page's coords.
+      final path = Path();
+      for (var k = 0; k < lasso.length; k++) {
+        final w = (lasso[k] - v.offset) / v.zoom;
+        final x = (w.dx - left) / logicalPxPerCoord;
+        final y = (w.dy - top) / logicalPxPerCoord;
+        if (k == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      canvas
+        ..drawPath(
+          path..close(),
+          Paint()..color = accent.withValues(alpha: 0.1),
+        )
+        ..drawPath(
+          path,
+          Paint()
+            ..color = accent
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5 * px
+            ..strokeJoin = StrokeJoin.round,
+        );
+    }
   }
 
   @override

@@ -16,6 +16,7 @@ InkIconData iconOfTool(EditorTool tool) => switch (tool) {
   EditorTool.pencil => InkIcons.pencil,
   EditorTool.highlighter => InkIcons.highlighter,
   EditorTool.eraser => InkIcons.eraser,
+  EditorTool.select => InkIcons.selectInk,
 };
 
 String nameOfBrush(AppLocalizations l10n, EditorTool tool) => switch (tool) {
@@ -24,11 +25,12 @@ String nameOfBrush(AppLocalizations l10n, EditorTool tool) => switch (tool) {
   EditorTool.pencil => l10n.brushPencil,
   EditorTool.highlighter => l10n.toolMarker,
   EditorTool.eraser => l10n.toolEraser,
+  EditorTool.select => l10n.toolSelect,
 };
 
-/// The three tools of the toolbar: the pen (with the brush chosen last), the
-/// highlighter and the eraser.
-enum _Slot { pen, highlighter, eraser }
+/// The tools of the toolbar: the pen (with the brush chosen last), the
+/// highlighter, the eraser and the selection.
+enum _Slot { pen, highlighter, eraser, select }
 
 /// The tool buttons. Tapping the button of the tool that is already
 /// selected opens its settings.
@@ -61,6 +63,7 @@ class ToolButtons extends StatelessWidget {
               'tool-highlighter',
             ),
             _Slot.eraser => (EditorTool.eraser, l10n.toolEraser, 'tool-eraser'),
+            _Slot.select => (EditorTool.select, l10n.toolSelect, 'tool-select'),
           };
           final selected = s == _Slot.pen
               ? tools.tool.isBrush
@@ -320,7 +323,7 @@ Future<void> showPenSettings(
   ToolState tools,
   EditorTool tool,
 ) async {
-  if (tool == EditorTool.eraser) return;
+  if (tool == EditorTool.eraser || tool == EditorTool.select) return;
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,

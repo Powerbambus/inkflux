@@ -120,6 +120,121 @@ extension InkGeometry on Ink {
   }
 }
 
+/// Moving and selecting ink.
+extension InkMove on Ink {
+  /// A copy moved by ([dx], [dy]) coord units; everything else is kept.
+  Ink translated(int dx, int dy) {
+    final self = this;
+    switch (self) {
+      case Stroke():
+        return Stroke(
+          id: self.id,
+          tool: self.tool,
+          sourceToolType: self.sourceToolType,
+          color: self.color,
+          baseWidth: self.baseWidth,
+          createdAt: self.createdAt,
+          points: [
+            for (final p in self.points)
+              StrokePoint(
+                x: p.x + dx,
+                y: p.y + dy,
+                pressure: p.pressure,
+                timestamp: p.timestamp,
+                tiltX: p.tiltX,
+                tiltY: p.tiltY,
+                azimuth: p.azimuth,
+              ),
+          ],
+          noPressure: self.noPressure,
+          noTaperStart: self.noTaperStart,
+          noTaperEnd: self.noTaperEnd,
+          hasTimestamps: self.hasTimestamps,
+        );
+      case ShapeElement():
+        return ShapeElement(
+          id: self.id,
+          tool: self.tool,
+          sourceToolType: self.sourceToolType,
+          color: self.color,
+          baseWidth: self.baseWidth,
+          createdAt: self.createdAt,
+          geometry: _moveGeometry(self.geometry, dx, dy),
+        );
+    }
+  }
+
+  /// Points along what is drawn, for deciding whether a lasso holds it.
+  Iterable<(double, double)> get samplePoints {
+    final self = this;
+    switch (self) {
+      case Stroke():
+        return [for (final p in self.points) (p.x.toDouble(), p.y.toDouble())];
+      case ShapeElement():
+        return _shapeOutline(self.geometry).points;
+    }
+  }
+}
+
+ShapeGeometry _moveGeometry(ShapeGeometry g, int dx, int dy) {
+  switch (g) {
+    case EllipseGeometry():
+      return EllipseGeometry(
+        cx: g.cx + dx,
+        cy: g.cy + dy,
+        rx: g.rx,
+        ry: g.ry,
+        rotation: g.rotation,
+      );
+    case RectangleGeometry():
+      return RectangleGeometry(
+        cx: g.cx + dx,
+        cy: g.cy + dy,
+        width: g.width,
+        height: g.height,
+        rotation: g.rotation,
+      );
+    case LineGeometry():
+      return LineGeometry(
+        x1: g.x1 + dx,
+        y1: g.y1 + dy,
+        x2: g.x2 + dx,
+        y2: g.y2 + dy,
+      );
+    case TriangleGeometry():
+      return TriangleGeometry(
+        x1: g.x1 + dx,
+        y1: g.y1 + dy,
+        x2: g.x2 + dx,
+        y2: g.y2 + dy,
+        x3: g.x3 + dx,
+        y3: g.y3 + dy,
+      );
+  }
+}
+
+/// Whether ([x], [y]) is inside the closed [polygon] (even-odd rule).
+bool polygonContains(List<(double, double)> polygon, double x, double y) {
+  var inside = false;
+  for (var i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    final (xi, yi) = polygon[i];
+    final (xj, yj) = polygon[j];
+    if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/// The smallest rectangle that holds all of [ink]; null for none.
+InkBounds? boundsOfAll(Iterable<Ink> ink) {
+  InkBounds? all;
+  for (final i in ink) {
+    all = all == null ? i.bounds : all.union(i.bounds);
+  }
+  return all;
+}
+
 double _dist(double x1, double y1, double x2, double y2) =>
     math.sqrt((x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2));
 

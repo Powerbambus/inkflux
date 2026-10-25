@@ -117,6 +117,44 @@ final class RemoveInk extends EditCommand {
   }
 }
 
+/// Moves ink: puts a changed copy in place of each element, at the same
+/// position in the drawing order.
+final class MoveInk extends EditCommand {
+  MoveInk(this.pageIndex, this.items);
+
+  final int pageIndex;
+
+  /// The ink before and after the move, with its layer and position.
+  final List<({int layer, int position, Ink before, Ink after})> items;
+
+  @override
+  String get label => 'Move';
+
+  @override
+  List<EditChange> apply(List<EditablePage> pages) {
+    final changes = <EditChange>[];
+    for (final item in items) {
+      pages[pageIndex].layer(item.layer).ink[item.position] = item.after;
+      changes
+        ..add(EditChange(pageIndex, item.before.bounds))
+        ..add(EditChange(pageIndex, item.after.bounds));
+    }
+    return changes;
+  }
+
+  @override
+  List<EditChange> revert(List<EditablePage> pages) {
+    final changes = <EditChange>[];
+    for (final item in items) {
+      pages[pageIndex].layer(item.layer).ink[item.position] = item.before;
+      changes
+        ..add(EditChange(pageIndex, item.before.bounds))
+        ..add(EditChange(pageIndex, item.after.bounds));
+    }
+    return changes;
+  }
+}
+
 /// Several commands that count as one step of the history.
 final class CompositeCommand extends EditCommand {
   const CompositeCommand(this.label, this.commands);

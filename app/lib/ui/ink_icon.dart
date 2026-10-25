@@ -82,6 +82,14 @@ abstract final class InkIcons {
     _rr(4, 4, 16, 16, 3),
     'M8.5 12.5l2.5 2.5 4.5-5.5',
   ]);
+
+  /// The select tool: a dashed selection box and a pointer.
+  static const selectInk = InkIconData([
+    'M4 8V6a2 2 0 012-2h2',
+    'M12 4h2a2 2 0 012 2v2',
+    'M4 12v2a2 2 0 002 2h2',
+    'M12 12l8 3.2-3.6 1.4-1.4 3.6z',
+  ]);
   static final brokenPage = InkIconData([
     _rr(5, 3.5, 14, 17, 2),
     'M9 9l6 6M15 9l-6 6',

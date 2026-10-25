@@ -549,6 +549,7 @@ void main() {
         InkIcons.trash,
         InkIcons.moveTo,
         InkIcons.select,
+        InkIcons.selectInk,
         InkIcons.brokenPage,
       ];
       for (final icon in all) {
