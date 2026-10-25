@@ -68,8 +68,9 @@ picks it up, and dropping it on another page puts it at that place.
 
 ## Fingers
 
-With the pens a finger moves and zooms the page unless "Draw with finger" is
-on. With the select and the text tool (and so for images, which are edited
+The hand button at the end of the toolbar (and the switch in the pen settings)
+sets "Draw with finger", and the choice is kept with the other tool settings.
+With the pens a finger moves and zooms the page unless it is on. With the select and the text tool (and so for images, which are edited
 with the select tool) a single finger always works on the page: it draws the
 lasso, moves the selection, pulls the handles and places or edits text. A
 second finger stops that and turns the two into a pinch that moves and zooms

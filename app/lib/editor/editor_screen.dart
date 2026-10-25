@@ -865,6 +865,8 @@ class _EditorScreenState extends State<EditorScreen>
             ColorSwatches(tools: _tools),
             const _Divider(),
             WidthPresets(tools: _tools),
+            const _Divider(),
+            FingerToggle(tools: _tools),
           ],
         ),
       );
@@ -894,6 +896,7 @@ class _EditorScreenState extends State<EditorScreen>
               tools: _tools,
               onTap: () => setState(() => _quickOpen = !_quickOpen),
             ),
+            FingerToggle(tools: _tools),
           ],
         ),
       ),

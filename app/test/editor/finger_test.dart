@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inkflux/editor/editor_viewport.dart';
+import 'package:inkflux/editor/tool_store.dart';
 import 'package:inkflux_core/inkflux_core.dart';
 
 import 'editor_screen_test.dart';
@@ -135,5 +136,49 @@ void main() {
     await tester.pump();
     expect(editorOf(tester).hasUnsavedChanges, isFalse);
     expect(before, 0);
+  });
+
+  testWidgets('the toolbar button lets a finger draw with the pens', (
+    tester,
+  ) async {
+    await start(tester);
+    final toggle = find.byKey(const Key('finger-toggle'));
+    expect(toggle, findsOneWidget);
+    // Off: a finger moves the page.
+    final g = await finger(tester, onPage(tester, 200, 200));
+    await g.moveTo(onPage(tester, 300, 260));
+    await g.up();
+    await tester.pump();
+    expect(editorOf(tester).hasUnsavedChanges, isFalse);
+    // On: it draws, and the button says so.
+    await tester.tap(toggle);
+    await tester.pump();
+    final d = await finger(tester, onPage(tester, 200, 200));
+    for (var i = 1; i <= 5; i++) {
+      await d.moveTo(onPage(tester, 200 + 40.0 * i, 200 + 20.0 * i));
+    }
+    await d.up();
+    await tester.pump();
+    expect(editorOf(tester).hasUnsavedChanges, isTrue);
+    // Off again.
+    await tester.tap(toggle);
+    await tester.pump();
+    final before = editorOf(tester).history.canUndo;
+    final e = await finger(tester, onPage(tester, 200, 400));
+    await e.moveTo(onPage(tester, 300, 460));
+    await e.up();
+    await tester.pump();
+    expect(editorOf(tester).history.canUndo, before);
+  });
+
+  testWidgets('the choice is kept with the other tool settings', (
+    tester,
+  ) async {
+    final store = MemoryToolStore();
+    h = await Harness.create('synthetic-minimal.onf');
+    await pumpEditor(tester, h, toolStore: store);
+    await tester.tap(find.byKey(const Key('finger-toggle')));
+    await tester.pump(const Duration(seconds: 1));
+    expect((store.json! as Map)['finger_draws'], true);
   });
 }

@@ -64,7 +64,7 @@ class ToolButtons extends StatelessWidget {
           if (s == _Slot.image) {
             return ToolButton(
               key: const Key('tool-image'),
-              size: pill ? 44 : 40,
+              size: 40,
               tooltip: l10n.toolImage,
               icon: InkIcons.image,
               selected: false,
@@ -90,7 +90,7 @@ class ToolButtons extends StatelessWidget {
           final text = s == _Slot.pen ? nameOfBrush(l10n, tool) : label;
           return ToolButton(
             key: Key(key),
-            size: pill ? 44 : 40,
+            size: 40,
             tooltip: s == _Slot.pen ? '${l10n.toolPen}: $text' : text,
             icon: iconOfTool(tool),
             selected: selected,
@@ -159,6 +159,31 @@ class ToolButton extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Switches between the pen and the finger as the input that works on the
+/// page. With the finger on, a finger draws with the pens (two fingers move
+/// and zoom); the select and the text tool take a finger either way.
+class FingerToggle extends StatelessWidget {
+  const FingerToggle({super.key, required this.tools});
+
+  final ToolState tools;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return ListenableBuilder(
+      listenable: tools,
+      builder: (context, _) => ToolButton(
+        key: const Key('finger-toggle'),
+        size: 40,
+        tooltip: l10n.fingerDrawsLabel,
+        icon: InkIcons.touch,
+        selected: tools.fingerDraws,
+        onTap: () => tools.fingerDraws = !tools.fingerDraws,
       ),
     );
   }

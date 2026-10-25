@@ -91,6 +91,13 @@ abstract final class InkIcons {
     'M12 12l8 3.2-3.6 1.4-1.4 3.6z',
   ]);
   static const text = InkIconData(['M5 7V5h14v2', 'M12 5v14', 'M9 19h6']);
+
+  /// A hand: finger input.
+  static const touch = InkIconData([
+    'M9 11.5V5.5a1.5 1.5 0 013 0V10.5',
+    'M12 10V4.5a1.5 1.5 0 013 0V11',
+    'M15 11V6.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-.8a6 6 0 01-4.9-2.5L4 14.5a1.5 1.5 0 012.3-1.9L9 15.5v-4',
+  ]);
   static final image = InkIconData([
     _rr(3.5, 5, 17, 14, 2),
     'M3.5 16l5-5 4 4 3-3 5 5',
