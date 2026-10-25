@@ -33,6 +33,39 @@ class NoteSummary {
   final Uint8List? thumbnail;
 }
 
+/// An imported file is not a readable ONF container.
+class ImportInvalid implements Exception {
+  const ImportInvalid(this.section, this.message);
+
+  /// The spec section of the violated rule.
+  final String section;
+  final String message;
+
+  @override
+  String toString() => 'ImportInvalid (spec $section): $message';
+}
+
+/// Extensions that a file of ours can end up with when another app saves
+/// it: Android names a copy of an unknown type `.bin` (and some tools use
+/// `.zip` for ZIP files). They are dropped from the name; the content, not
+/// the extension, decides whether the file can be imported.
+const _strayExtensions = ['.onf', '.bin', '.zip'];
+
+/// The file name for a note imported from a file called [pickedName]: the
+/// name without directories and without `.onf` (and `.bin` or `.zip` that
+/// other apps add), made safe, plus `.onf`.
+String importFileName(String pickedName) {
+  var stem = pickedName.split(RegExp(r'[\\/]')).last;
+  // At most twice: `Note.onf.bin` has two.
+  for (var i = 0; i < 2; i++) {
+    final lower = stem.toLowerCase();
+    final ext = _strayExtensions.where(lower.endsWith).firstOrNull;
+    if (ext == null) break;
+    stem = stem.substring(0, stem.length - ext.length);
+  }
+  return fileNameForTitle(stem);
+}
+
 /// The name of an entry as the library shows it: the file name, without the
 /// `.onf` extension of notes.
 String displayName(StorageEntry e) {
@@ -352,6 +385,46 @@ class LibraryController extends ChangeNotifier {
     }
     await _removePaperColors(entry.path);
     await refresh();
+  }
+
+  /// Checks that [bytes] are a readable ONF container (spec Section 12.3.1:
+  /// no file-level error) before anything is copied into the library. Pages
+  /// are not read: a damaged page only shows as a placeholder when the note
+  /// is opened.
+  OnfSummary validateImport(Uint8List bytes) {
+    try {
+      return readOnfSummary(bytes);
+    } on OnfFormatException catch (e) {
+      throw ImportInvalid(e.issue.section, e.issue.message);
+    }
+  }
+
+  /// The entries of [folder], for checking names before a write.
+  Future<List<StorageEntry>> entriesOf(StoragePath folder) =>
+      storage.list(folder);
+
+  /// Whether a file or folder called [name] (compared without regard to
+  /// case) is in [entries].
+  static bool nameTaken(List<StorageEntry> entries, String name) {
+    final lower = name.toLowerCase();
+    return entries.any((e) => e.name.toLowerCase() == lower);
+  }
+
+  /// Copies [bytes] into [folder] as [fileName]. Fails with
+  /// `AlreadyExists` if the name is taken; nothing is replaced.
+  Future<StoragePath> importNote(
+    Uint8List bytes,
+    String fileName, {
+    StoragePath? folder,
+  }) async {
+    final target = folder ?? _folder;
+    final path = target.isRoot
+        ? StoragePath.parse(fileName)
+        : target.join(fileName);
+    _ensureFree(await _entriesOf(target), fileName);
+    await storage.write(path, bytes, origin: libraryOrigin);
+    await refresh();
+    return path;
   }
 
   /// Creates a note in [folder] named after [title] and returns its path.

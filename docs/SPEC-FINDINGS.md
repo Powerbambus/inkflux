@@ -333,6 +333,47 @@ that a reader applies.
 - Chosen: the stored alpha is used.
 - Suggested fix: none needed; optionally mark the sentence as writer-only.
 
+### F30. A thumbnail after an edit (Sections 4.3, 7.6)
+
+`thumbnail.png` is optional and shows the first page. The spec does not say
+what a writer must do with an existing thumbnail when it changes that page.
+A stale one shows ink the user has since erased, which Section 7.6 forbids
+keeping "in any form"; a missing one is allowed.
+
+- Chosen: every save that changes ink removes `thumbnail.png` (the editor does
+  not generate thumbnails yet).
+- Suggested fix: say that a writer that changes the first page MUST update or
+  remove the thumbnail, and cite Section 7.6 as the reason.
+
+### F31. Which layer new ink goes to (Sections 3.4, 7.6)
+
+Ink is ordered per layer, and Section 7.6 tells a writer to append to "a layer".
+The spec has no notion of an active layer, so it does not say which layer a
+new stroke joins when a page has several.
+
+- Chosen: the highest layer of the page (layer 1 if there is none), so that new
+  ink is drawn above everything, including text and images of lower layers.
+- Suggested fix: say that the choice is the application's, and that the top
+  layer is the usual one.
+
+### F32. Editing a file that holds data the reader skips (Sections 10.5, 7.6.1)
+
+Section 10.5 tells a *reader* to skip unknown keys, chunk types and tool types.
+It says nothing about a *writer* that edits such a file: may it drop the
+unknown data, must it keep it? Dropping silently loses data of a newer
+producer; keeping it conflicts with "erased data is removed" only for ink the
+user erased, not for chunks nobody touched.
+
+- Chosen: an edit rewrites only the `strokes.bin` of pages whose ink changed,
+  and copies every other entry and every JSON key as it was. A page whose
+  `strokes.bin` contained something the reader skipped (unknown chunk or
+  shape type, removed tool type 4, unusable samples) is read-only, so nothing
+  is lost.
+- Suggested fix: add a rule for writers, for example "A writer SHOULD preserve
+  unknown JSON keys and unknown archive entries it does not change, and MUST
+  NOT silently drop unknown chunks of a page it rewrites", or the opposite
+  with a note that dropping is allowed.
+
 ## Implementation notes (not spec findings)
 
 - ZIP64 reading is delegated to the `archive` package. Writing of ZIP64 (more
@@ -358,3 +399,14 @@ that a reader applies.
   renderer problem, not a spec finding.
 - The viewer decodes images with the engine's decoder after checking the
   header size (Section 9.2.3), so the limit is applied before decoding.
+- The editor saves with `patchOnf`: the original archive is copied entry by
+  entry, only `modified_at` and the `strokes.bin` of changed pages differ, and
+  the result is read back with the reader before it is written. A changed
+  `strokes.bin` is always stored uncompressed and the manifest is deflated
+  (Section 11.5), whatever the old entries used.
+- Erasing deletes whole strokes and shapes (Section 7.6). Erasing part of a
+  stroke (Section 7.6.1, with cut ends) is not implemented.
+- New highlighter strokes use the colour alpha `0x66` recommended by Section
+  7.7.5; the other pens are opaque. Strokes are written with a timestamp per
+  sample, no tilt, and `NO_PRESSURE` for the mouse and for pointers that
+  report no pressure range.

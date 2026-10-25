@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files that InkFlux hands to other apps (export through the share sheet).
+     They are copies in the cache and are deleted again after a day. -->
+<paths>
+    <cache-path name="export" path="export/" />
+</paths>

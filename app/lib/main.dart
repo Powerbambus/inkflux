@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app_root.dart';
+import 'exchange/file_exchange.dart';
 import 'file_opening.dart';
 import 'l10n/app_localizations.dart';
 import 'settings/app_settings.dart';
@@ -28,6 +29,7 @@ class InkFluxApp extends StatelessWidget {
     super.key,
     required this.settingsStore,
     this.folders = const PlatformFolderService(),
+    this.exchange,
     this.storageFactory = openLocalFolder,
     this.locale,
     this.themeMode = ThemeMode.system,
@@ -38,6 +40,10 @@ class InkFluxApp extends StatelessWidget {
 
   final SettingsStore settingsStore;
   final FolderService folders;
+
+  /// The system file dialogs and files from other apps; the real ones by
+  /// default.
+  final FileExchange? exchange;
   final StorageFactory storageFactory;
 
   /// Overrides the system language; used by tests.
@@ -51,32 +57,40 @@ class InkFluxApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      onGenerateTitle: (context) => AppLocalizations.of(context).appName,
-      debugShowCheckedModeBanner: false,
-      locale: locale,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: AppLocalizations.supportedLocales,
-      localeListResolutionCallback: _resolveLocale,
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
-      themeMode: themeMode,
-      home: AppRoot(
-        settingsStore: settingsStore,
-        folders: folders,
-        storageFactory: storageFactory,
-        initialFile: initialFile,
-        reader: reader,
-        now: now,
+    final exchange = this.exchange ?? _platformExchange;
+    return ExchangeScope(
+      exchange: exchange,
+      child: MaterialApp(
+        onGenerateTitle: (context) => AppLocalizations.of(context).appName,
+        debugShowCheckedModeBanner: false,
+        locale: locale,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        localeListResolutionCallback: _resolveLocale,
+        theme: buildTheme(Brightness.light),
+        darkTheme: buildTheme(Brightness.dark),
+        themeMode: themeMode,
+        home: AppRoot(
+          settingsStore: settingsStore,
+          folders: folders,
+          exchange: exchange,
+          storageFactory: storageFactory,
+          initialFile: initialFile,
+          reader: reader,
+          now: now,
+        ),
       ),
     );
   }
 }
+
+/// One instance for the whole run: it owns the platform channel.
+final FileExchange _platformExchange = PlatformFileExchange();
 
 /// English is the template language, so it is the fallback. Flutter's default
 /// would pick the first supported locale, which is German (sorted order).

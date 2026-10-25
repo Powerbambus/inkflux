@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:inkflux_core/inkflux_core.dart';
 
+import 'image_store.dart';
 import 'page_renderer.dart';
 import 'render_strings.dart';
 
@@ -25,10 +26,9 @@ class PageRenderCache extends ChangeNotifier {
   /// decoder rejects).
   final void Function(DocumentNotice notice) onNotice;
 
+  late final _store = ImageStore(document: document, onNotice: onNotice);
   final _pictures = <int, ui.Picture>{};
   final _pending = <int>{};
-  final _images = <String, ui.Image>{};
-  final _failed = <String>{};
   bool _disposed = false;
 
   /// The recorded content of page [index], or null while it is prepared. The
@@ -47,46 +47,13 @@ class PageRenderCache extends ChangeNotifier {
     await Future<void>.value();
     final page = document.pages[index];
     final content = page.content!;
-    for (final layer in content.layers) {
-      for (final a in layer.assets) {
-        if (a.status is AssetUsable &&
-            a.kind == AssetKind.image &&
-            !_images.containsKey(a.assetPath) &&
-            !_failed.contains(a.assetPath)) {
-          await _decode(a, page.id);
-        }
-      }
-    }
+    await _store.ensure(content, page.id);
     if (_disposed) return;
     // A failed image is drawn as a damaged-file placeholder: it is not in
     // the image map.
-    _pictures[index] = recordPageContent(content, _images, strings);
+    _pictures[index] = recordPageContent(content, _store.images, strings);
     _pending.remove(index);
     notifyListeners();
-  }
-
-  Future<void> _decode(AssetElement a, String pageId) async {
-    final bytes = document.assets[a.assetPath];
-    try {
-      final codec = await ui.instantiateImageCodec(bytes!);
-      // Only the first frame is shown (spec Section 9.2.3).
-      final frame = await codec.getNextFrame();
-      codec.dispose();
-      if (_disposed) {
-        frame.image.dispose();
-        return;
-      }
-      _images[a.assetPath] = frame.image;
-    } on Exception {
-      _failed.add(a.assetPath);
-      onNotice(
-        CorruptAssetNotice(
-          hash: a.hash,
-          reason: CorruptReason.undecodable,
-          pageId: pageId,
-        ),
-      );
-    }
   }
 
   @override
@@ -95,11 +62,8 @@ class PageRenderCache extends ChangeNotifier {
     for (final p in _pictures.values) {
       p.dispose();
     }
-    for (final i in _images.values) {
-      i.dispose();
-    }
+    _store.dispose();
     _pictures.clear();
-    _images.clear();
     super.dispose();
   }
 }

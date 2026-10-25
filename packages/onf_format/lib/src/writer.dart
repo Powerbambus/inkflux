@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
+import 'container.dart';
 import 'issues.dart';
 import 'json_util.dart';
 import 'model.dart';
@@ -83,6 +84,115 @@ Uint8List writeOnf(OnfDocument doc) {
   final bad = check.issues.where((i) => i.isError);
   if (bad.isNotEmpty) throw OnfFormatException(bad.first);
   return bytes;
+}
+
+/// Rewrites parts of an existing ONF file and copies everything else as it
+/// is.
+///
+/// This is how an editor saves a note without losing what it does not
+/// understand: unknown entries, unknown JSON keys, pages that were not
+/// touched, assets and directory entries stay byte for byte (a copy of the
+/// decompressed content with the same compression method and time stamp).
+///
+/// - [replacements] maps entry names (for example
+///   `pages/p00001/strokes.bin`) to their new content. Each name must exist
+///   in [original].
+/// - `manifest.json` is changed only in `modified_at`, which becomes
+///   [modifiedAt]; all other keys are kept.
+/// - [dropThumbnail] removes `thumbnail.png`: after an edit it would show the
+///   old content, and the thumbnail is optional (Section 4.3).
+///
+/// The result is read back with the reader's rules. Throws
+/// [OnfFormatException] if [original] is not a readable container, or if the
+/// result has a file-level error or a page-level error (a replacement that is
+/// not a valid `strokes.bin`). [original] is never modified.
+Uint8List patchOnf(
+  Uint8List original, {
+  required DateTime modifiedAt,
+  Map<String, Uint8List> replacements = const {},
+  bool dropThumbnail = false,
+}) {
+  // The format has millisecond precision (Section 6.1.2); a clock may give
+  // microseconds.
+  modifiedAt = DateTime.fromMillisecondsSinceEpoch(
+    modifiedAt.millisecondsSinceEpoch,
+    isUtc: true,
+  );
+  // The container rules of Section 4 apply to the input.
+  final container = OnfContainer.open(original);
+  for (final name in replacements.keys) {
+    if (!container.hasFile(name)) {
+      throw ArgumentError.value(name, 'replacements', 'not in the archive');
+    }
+  }
+  final source = ZipDecoder().decodeBytes(original);
+  final archive = Archive();
+  final time = modifiedAt.toUtc().millisecondsSinceEpoch ~/ 1000;
+  for (final entry in source) {
+    if (!entry.isFile) {
+      archive.add(
+        ArchiveFile.directory(entry.name)..lastModTime = entry.lastModTime,
+      );
+      continue;
+    }
+    if (dropThumbnail && entry.name == 'thumbnail.png') continue;
+    final List<int> content;
+    if (entry.name == 'manifest.json') {
+      content = _patchManifest(container.read(entry.name), modifiedAt);
+    } else if (replacements.containsKey(entry.name)) {
+      content = replacements[entry.name]!;
+    } else {
+      content = container.read(entry.name);
+    }
+    archive.add(
+      ArchiveFile.bytes(entry.name, content)
+        // A writer stores strokes.bin without compression and deflates the
+        // JSON files (Section 11.5); a replaced strokes.bin follows that
+        // whatever the old entry was. Everything else keeps its method.
+        ..compression = replacements.containsKey(entry.name)
+            ? CompressionType.none
+            : entry.name == 'manifest.json'
+            ? CompressionType.deflate
+            : entry.compression == CompressionType.none
+            ? CompressionType.none
+            : CompressionType.deflate
+        ..lastModTime =
+            entry.name == 'manifest.json' ||
+                replacements.containsKey(entry.name)
+            ? time
+            : entry.lastModTime,
+    );
+  }
+  final bytes = Uint8List.fromList(
+    ZipEncoder().encode(archive, modified: modifiedAt.toUtc()),
+  );
+  final check = readOnf(
+    bytes,
+    options: const OnfReadOptions(
+      verifyAssetHashes: false,
+      confirmedNewerMajor: true,
+    ),
+  );
+  // Pages that were not touched may have been unreadable before; that is not
+  // this function's doing and their data is copied as it was. Everything the
+  // patch wrote must be valid.
+  final touched = {
+    for (final name in replacements.keys)
+      if (RegExp(r'^pages/(p[0-9]{5})/').firstMatch(name) case final m?)
+        m.group(1),
+  };
+  final bad = check.issues.where(
+    (i) =>
+        i.isError && (i.scope == OnfScope.file || touched.contains(i.pageId)),
+  );
+  if (bad.isNotEmpty) throw OnfFormatException(bad.first);
+  return bytes;
+}
+
+Uint8List _patchManifest(Uint8List manifest, DateTime modifiedAt) {
+  final decoded = jsonDecode(utf8.decode(manifest)) as Map<String, Object?>;
+  decoded['modified_at'] = modifiedAt.toUtc().toIso8601String();
+  return _json(decoded);
 }
 
 String _pageId(int index) => 'p${index.toString().padLeft(5, '0')}';

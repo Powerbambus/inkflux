@@ -1,0 +1,134 @@
+// SPDX-FileCopyrightText: 2026 Lukas Heine (Heine Studios) and InkFlux contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/// Edits as commands that can be undone and redone.
+library;
+
+import '../elements.dart';
+import 'editable_page.dart';
+import 'ink_geometry.dart';
+
+/// What an edit changed on a page: where to redraw.
+final class EditChange {
+  const EditChange(this.pageIndex, this.region, {this.added});
+
+  final int pageIndex;
+
+  /// The area that changed, in coord units.
+  final InkBounds region;
+
+  /// Set if the change only put this ink on top of the layer that is drawn
+  /// last: a view that shows the page without it can draw it over what it
+  /// has instead of redrawing the area.
+  final Ink? added;
+}
+
+/// A change to the ink of the pages. Applying and reverting must be exact
+/// inverses.
+sealed class EditCommand {
+  const EditCommand();
+
+  /// A short name for the UI ("Stroke", "Erase").
+  String get label;
+
+  /// Does the change to [pages] and returns what changed.
+  List<EditChange> apply(List<EditablePage> pages);
+
+  /// Takes the change back.
+  List<EditChange> revert(List<EditablePage> pages);
+}
+
+/// Adds one stroke or shape on top of a layer.
+final class AddInk extends EditCommand {
+  const AddInk(this.pageIndex, this.layerNumber, this.ink);
+
+  final int pageIndex;
+  final int layerNumber;
+  final Ink ink;
+
+  @override
+  String get label => 'Add';
+
+  @override
+  List<EditChange> apply(List<EditablePage> pages) {
+    final page = pages[pageIndex];
+    page.layer(layerNumber).ink.add(ink);
+    // Only ink on the last layer is drawn after everything else.
+    final onTop = page.layers.last.number == layerNumber;
+    return [EditChange(pageIndex, ink.bounds, added: onTop ? ink : null)];
+  }
+
+  @override
+  List<EditChange> revert(List<EditablePage> pages) {
+    final list = pages[pageIndex].layer(layerNumber).ink;
+    // The last one is the one that was added; search from the end.
+    final i = list.lastIndexWhere((e) => identical(e, ink));
+    if (i >= 0) list.removeAt(i);
+    return [EditChange(pageIndex, ink.bounds)];
+  }
+}
+
+/// Removes ink, remembering where it was so that undo puts it back at the
+/// same place in the drawing order.
+final class RemoveInk extends EditCommand {
+  RemoveInk(this.pageIndex, this.items);
+
+  final int pageIndex;
+
+  /// The removed ink with its layer and the position it had.
+  final List<({int layer, int position, Ink ink})> items;
+
+  @override
+  String get label => 'Erase';
+
+  @override
+  List<EditChange> apply(List<EditablePage> pages) {
+    final changes = <EditChange>[];
+    // From the back, so that earlier positions stay valid.
+    final sorted = [...items]
+      ..sort((a, b) {
+        final c = a.layer.compareTo(b.layer);
+        return c != 0 ? -c : b.position.compareTo(a.position);
+      });
+    for (final item in sorted) {
+      pages[pageIndex].layer(item.layer).ink.removeAt(item.position);
+      changes.add(EditChange(pageIndex, item.ink.bounds));
+    }
+    return changes;
+  }
+
+  @override
+  List<EditChange> revert(List<EditablePage> pages) {
+    final changes = <EditChange>[];
+    // From the front, so that every insert goes to its original position.
+    final sorted = [...items]
+      ..sort((a, b) {
+        final c = a.layer.compareTo(b.layer);
+        return c != 0 ? c : a.position.compareTo(b.position);
+      });
+    for (final item in sorted) {
+      pages[pageIndex].layer(item.layer).ink.insert(item.position, item.ink);
+      changes.add(EditChange(pageIndex, item.ink.bounds));
+    }
+    return changes;
+  }
+}
+
+/// Several commands that count as one step of the history.
+final class CompositeCommand extends EditCommand {
+  const CompositeCommand(this.label, this.commands);
+
+  @override
+  final String label;
+  final List<EditCommand> commands;
+
+  @override
+  List<EditChange> apply(List<EditablePage> pages) => [
+    for (final c in commands) ...c.apply(pages),
+  ];
+
+  @override
+  List<EditChange> revert(List<EditablePage> pages) => [
+    for (final c in commands.reversed) ...c.revert(pages),
+  ];
+}

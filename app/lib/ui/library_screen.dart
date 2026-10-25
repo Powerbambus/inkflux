@@ -9,6 +9,7 @@ import '../library/library_controller.dart';
 import '../theme/ink_tokens.dart';
 import 'common.dart';
 import 'errors.dart';
+import 'exchange_actions.dart';
 import 'library_actions.dart';
 import 'library_cards.dart';
 
@@ -240,15 +241,33 @@ class _WideLibrary extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 16),
-                      _SortChip(library: library, height: 44),
-                      const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        onPressed: () => createFolderFlow(context, library),
-                        icon: const Icon(
-                          Icons.create_new_folder_outlined,
-                          size: 20,
+                      Flexible(
+                        flex: 2,
+                        child: Wrap(
+                          alignment: WrapAlignment.end,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _SortChip(library: library, height: 44),
+                            OutlinedButton.icon(
+                              onPressed: () => importFlow(context, library),
+                              icon: const Icon(
+                                Icons.file_download_outlined,
+                                size: 20,
+                              ),
+                              label: Text(l10n.importNote),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () =>
+                                  createFolderFlow(context, library),
+                              icon: const Icon(
+                                Icons.create_new_folder_outlined,
+                                size: 20,
+                              ),
+                              label: Text(l10n.libraryNewFolder),
+                            ),
+                          ],
                         ),
-                        label: Text(l10n.libraryNewFolder),
                       ),
                     ],
                   ),
@@ -671,11 +690,24 @@ class _PhoneLibrary extends StatelessWidget {
                                 )
                               else
                                 const SizedBox.shrink(),
-                              IconButton(
-                                tooltip: l10n.librarySettingsTab,
-                                onPressed: onOpenSettings,
-                                icon: const Icon(Icons.settings_outlined),
-                                color: t.text,
+                              Row(
+                                children: [
+                                  IconButton(
+                                    tooltip: l10n.importNote,
+                                    onPressed: () =>
+                                        importFlow(context, library),
+                                    icon: const Icon(
+                                      Icons.file_download_outlined,
+                                    ),
+                                    color: t.text,
+                                  ),
+                                  IconButton(
+                                    tooltip: l10n.librarySettingsTab,
+                                    onPressed: onOpenSettings,
+                                    icon: const Icon(Icons.settings_outlined),
+                                    color: t.text,
+                                  ),
+                                ],
                               ),
                             ],
                           ),

@@ -9,9 +9,16 @@ import '../theme/ink_tokens.dart';
 /// First run: where should the notes live? Only "On this device" works so
 /// far; Nextcloud is shown as unavailable.
 class OnboardingScreen extends StatelessWidget {
-  const OnboardingScreen({super.key, required this.onContinue});
+  const OnboardingScreen({
+    super.key,
+    required this.onContinue,
+    this.storesInsideApp = false,
+  });
 
   final VoidCallback onContinue;
+
+  /// Android: say that notes live inside the app.
+  final bool storesInsideApp;
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +80,9 @@ class OnboardingScreen extends StatelessWidget {
                   StorageOptionCard(
                     icon: Icons.smartphone_outlined,
                     title: l10n.storageDevice,
-                    description: l10n.storageDeviceDesc,
+                    description: storesInsideApp
+                        ? l10n.storageDeviceDescAndroid
+                        : l10n.storageDeviceDesc,
                     selected: true,
                   ),
                   const SizedBox(height: 24),

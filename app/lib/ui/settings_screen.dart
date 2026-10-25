@@ -275,7 +275,9 @@ class StorageSettings extends StatelessWidget {
             StorageOptionCard(
               icon: Icons.smartphone_outlined,
               title: l10n.storageDevice,
-              description: l10n.storageDeviceDesc,
+              description: folders.storesInsideApp
+                  ? l10n.storageDeviceDescAndroid
+                  : l10n.storageDeviceDesc,
               selected: true,
               footer: Container(
                 padding: const EdgeInsets.symmetric(
@@ -318,7 +320,7 @@ class StorageSettings extends StatelessWidget {
                 ),
               ),
             ),
-            if (!folders.canChooseFolder) ...[
+            if (folders.storesInsideApp) ...[
               const SizedBox(height: 10),
               Text(
                 l10n.androidPrivateFolder,

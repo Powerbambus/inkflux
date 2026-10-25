@@ -4,6 +4,12 @@
 library;
 
 export 'src/document.dart';
+export 'src/edit/command_history.dart';
+export 'src/edit/commands.dart';
+export 'src/edit/editable_page.dart';
+export 'src/edit/ink_geometry.dart';
+export 'src/edit/ink_to_onf.dart' show encodePageStrokes;
+export 'src/edit/note_editor.dart';
 export 'src/elements.dart';
 export 'src/image_probe.dart'
     show ImageSize, ProbeFailure, ProbeResult, probeImage;

@@ -725,7 +725,7 @@
   "@syncWarning": {
     "description": "Information in the storage settings."
   },
-  "androidPrivateFolder": "On Android, notes are kept in the app's own folder for now. Choosing another folder comes later.",
+  "androidPrivateFolder": "Notes are stored inside the app. They are removed when you uninstall InkFlux or clear its data. Exporting a note creates a copy outside the app. Choosing another folder comes later.",
   "@androidPrivateFolder": {
     "description": "Information on Android."
   },
@@ -829,5 +829,242 @@
   "errorNotEmpty": "The folder is not empty.",
   "@errorNotEmpty": {
     "description": "Error: folder not empty."
+  },
+  "menuExport": "Export a copy",
+  "@menuExport": {
+    "description": "Menu entry that exports a copy of a note."
+  },
+  "importNote": "Import note",
+  "@importNote": {
+    "description": "Button that imports a note file."
+  },
+  "importDone": "Imported “{name}”.",
+  "@importDone": {
+    "description": "Message after a note was imported.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importInvalidTitle": "This file cannot be imported",
+  "@importInvalidTitle": {
+    "description": "Title of the message for a file that is not a readable ONF file."
+  },
+  "importInvalidBody": "“{name}” is not a readable ONF file (spec section {section}): {message}",
+  "@importInvalidBody": {
+    "description": "Text of the message for a file that is not a readable ONF file.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "section": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "importReadFailed": "The file could not be read.",
+  "@importReadFailed": {
+    "description": "Message when the picked file cannot be read."
+  },
+  "importExistsTitle": "A note called “{name}” already exists",
+  "@importExistsTitle": {
+    "description": "Title of the question when an imported note has the name of an existing one.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importNameLabel": "Name for the imported note",
+  "@importNameLabel": {
+    "description": "Label of the name field when an imported note's name is taken."
+  },
+  "importConfirm": "Import",
+  "@importConfirm": {
+    "description": "Button that confirms the import."
+  },
+  "exportSaved": "Copy saved.",
+  "@exportSaved": {
+    "description": "Message after a copy was saved."
+  },
+  "exportFailed": "The copy could not be saved.",
+  "@exportFailed": {
+    "description": "Message when exporting fails."
+  },
+  "storageDeviceDescAndroid": "Notes are stored inside the app on this device. They are removed when you uninstall InkFlux or clear its data. Export a note to keep a copy elsewhere.",
+  "@storageDeviceDescAndroid": {
+    "description": "Description of the local storage option on Android."
+  },
+  "editorUndo": "Undo",
+  "@editorUndo": {
+    "description": "Button that takes back the last drawing step."
+  },
+  "editorRedo": "Redo",
+  "@editorRedo": {
+    "description": "Button that does the last undone step again."
+  },
+  "toolBallpoint": "Ballpoint pen",
+  "@toolBallpoint": {
+    "description": "Name of a drawing tool."
+  },
+  "toolFountain": "Fountain pen",
+  "@toolFountain": {
+    "description": "Name of a drawing tool."
+  },
+  "toolPencil": "Pencil",
+  "@toolPencil": {
+    "description": "Name of a drawing tool."
+  },
+  "toolHighlighter": "Highlighter",
+  "@toolHighlighter": {
+    "description": "Name of a drawing tool."
+  },
+  "toolEraser": "Eraser",
+  "@toolEraser": {
+    "description": "Name of the tool that removes whole strokes."
+  },
+  "penSettingsTitle": "Pen settings",
+  "@penSettingsTitle": {
+    "description": "Title of the sheet with colour and width of a pen."
+  },
+  "penColorLabel": "Colour",
+  "@penColorLabel": {
+    "description": "Label of the colour choice of a pen."
+  },
+  "penWidthLabel": "Width",
+  "@penWidthLabel": {
+    "description": "Label of the width slider of a pen."
+  },
+  "penWidthValue": "{mm} mm",
+  "@penWidthValue": {
+    "description": "A pen width in millimetres.",
+    "placeholders": {
+      "mm": {
+        "type": "String"
+      }
+    }
+  },
+  "fingerDrawsLabel": "Draw with finger",
+  "@fingerDrawsLabel": {
+    "description": "Switch: a finger draws instead of moving the page."
+  },
+  "fingerDrawsHint": "Off: the pen draws, a finger moves and zooms the page.",
+  "@fingerDrawsHint": {
+    "description": "Explains the finger switch."
+  },
+  "saveStateSaved": "Saved",
+  "@saveStateSaved": {
+    "description": "Shown when all changes are saved."
+  },
+  "saveStateUnsaved": "Unsaved changes",
+  "@saveStateUnsaved": {
+    "description": "Shown when there are changes that are not saved yet."
+  },
+  "saveStateSaving": "Saving…",
+  "@saveStateSaving": {
+    "description": "Shown while the note is being saved."
+  },
+  "saveStateConflict": "Changed elsewhere",
+  "@saveStateConflict": {
+    "description": "Shown when the file was changed by another program."
+  },
+  "saveStateFailed": "Not saved",
+  "@saveStateFailed": {
+    "description": "Shown when saving failed."
+  },
+  "readOnlyUnreadable": "This page could not be read and cannot be edited.",
+  "@readOnlyUnreadable": {
+    "description": "Message when the pen touches an unreadable page."
+  },
+  "readOnlyDataLoss": "This page contains data InkFlux cannot write back. It is read-only so that nothing is lost.",
+  "@readOnlyDataLoss": {
+    "description": "Message when the pen touches a page that would lose data."
+  },
+  "readOnlyNewer": "This file was made by a newer version of the format. It is read-only.",
+  "@readOnlyNewer": {
+    "description": "Message when the pen touches a page of a newer file."
+  },
+  "conflictTitle": "{name} was changed elsewhere",
+  "@conflictTitle": {
+    "description": "Title of the dialog when the file changed while it was open.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "conflictBody": "Another program or device changed this note while you were editing. Your changes are not saved yet. Nothing is overwritten until you decide.",
+  "@conflictBody": {
+    "description": "Body of the conflict dialog."
+  },
+  "conflictBodyMissing": "This note was moved or deleted while you were editing. Your changes are not saved yet.",
+  "@conflictBodyMissing": {
+    "description": "Body of the conflict dialog when the file is gone."
+  },
+  "conflictSaveCopy": "Save mine as a copy",
+  "@conflictSaveCopy": {
+    "description": "Conflict option: keep the user's version in a new file."
+  },
+  "conflictLoadTheirs": "Load the other version",
+  "@conflictLoadTheirs": {
+    "description": "Conflict option: discard own changes and reload the file."
+  },
+  "conflictOverwrite": "Overwrite with mine",
+  "@conflictOverwrite": {
+    "description": "Conflict option: replace the file with the user's version."
+  },
+  "conflictOverwriteTitle": "Overwrite the other version?",
+  "@conflictOverwriteTitle": {
+    "description": "Title of the confirmation before overwriting."
+  },
+  "conflictOverwriteBody": "The changes made elsewhere will be lost.",
+  "@conflictOverwriteBody": {
+    "description": "Body of the confirmation before overwriting."
+  },
+  "conflictLater": "Decide later",
+  "@conflictLater": {
+    "description": "Conflict option: close the dialog, nothing happens."
+  },
+  "conflictCopySaved": "Saved as {name}",
+  "@conflictCopySaved": {
+    "description": "Message after the copy was saved.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "leaveUnsavedTitle": "Leave without saving?",
+  "@leaveUnsavedTitle": {
+    "description": "Title when closing a note that could not be saved."
+  },
+  "leaveUnsavedBody": "Your latest changes are not saved. If you leave now they are lost.",
+  "@leaveUnsavedBody": {
+    "description": "Body when closing a note that could not be saved."
+  },
+  "leaveDiscard": "Discard changes",
+  "@leaveDiscard": {
+    "description": "Button that leaves and loses unsaved changes."
+  },
+  "leaveStay": "Keep editing",
+  "@leaveStay": {
+    "description": "Button that stays in the note."
+  },
+  "saveFailedBody": "The note could not be saved: {reason}",
+  "@saveFailedBody": {
+    "description": "Message when saving failed.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "saveFailedFormat": "the result would not be a valid file",
+  "@saveFailedFormat": {
+    "description": "Reason when the new file would be invalid."
   }
 }

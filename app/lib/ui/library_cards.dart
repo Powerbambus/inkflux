@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../library/library_controller.dart';
 import '../theme/ink_tokens.dart';
 import 'common.dart';
+import 'exchange_actions.dart';
 import 'library_actions.dart';
 
 /// The menu of a card: rename, move, delete.
@@ -37,6 +38,8 @@ class EntryMenu extends StatelessWidget {
             renameEntry(context, library, entry);
           case EntryAction.move:
             moveEntry(context, library, entry);
+          case EntryAction.export:
+            exportEntry(context, library, entry);
           case EntryAction.delete:
             deleteEntry(context, library, entry);
         }
@@ -50,6 +53,11 @@ class EntryMenu extends StatelessWidget {
           value: EntryAction.move,
           child: _item(Icons.drive_file_move_outlined, l10n.menuMove),
         ),
+        if (entry.kind == EntryKind.note)
+          PopupMenuItem(
+            value: EntryAction.export,
+            child: _item(Icons.ios_share, l10n.menuExport),
+          ),
         PopupMenuItem(
           value: EntryAction.delete,
           child: _item(Icons.delete_outline, l10n.menuDelete, color: t.danger),
@@ -504,6 +512,15 @@ Future<void> showEntrySheet(
               moveEntry(context, library, entry);
             },
           ),
+          if (entry.kind == EntryKind.note)
+            ListTile(
+              leading: const Icon(Icons.ios_share),
+              title: Text(l10n.menuExport),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                exportEntry(context, library, entry);
+              },
+            ),
           ListTile(
             leading: Icon(Icons.delete_outline, color: t.danger),
             title: Text(l10n.menuDelete, style: TextStyle(color: t.danger)),

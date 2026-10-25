@@ -165,3 +165,36 @@ Risks and how they are limited:
    implementation starts?
 3. Should a build outside Google Play use option D (all files access) as a
    simpler alternative?
+
+## 7. Export and "open with" on Android (milestone 5a)
+
+The notes stay in the app-private directory. Single files move in and out
+like this:
+
+- **Import**: the system file dialog (`file_selector`, already a dependency)
+  picks one file. Android offers no file type for `.onf`, so the dialog shows
+  all files and the app checks the content (a readable ONF container) before
+  anything is copied.
+- **Open with**: an `ACTION_VIEW` intent filter on the `.onf` extension. The
+  spec registers no media type (it only names the extension), so the filter
+  matches `pathPattern` for `content:` and `file:` URIs, with the MIME types
+  `*/*` and `application/octet-stream`. A file manager that hands out a
+  `content:` URI without the file name in its path (some do) is not matched;
+  that is a limit of intent filters. A small platform channel in
+  `MainActivity.kt` copies the file into the cache and passes it to Dart,
+  which imports it (with the name-collision question) and opens it.
+- **Export**: none of the existing dependencies offers a "Save as" dialog on
+  Android (`file_selector_android` has open and directory pickers only). As a
+  temporary stand-in the same channel opens the **system share sheet** with
+  the note as a file (a cache copy, deleted after a day, shared through a
+  `FileProvider`). The user can pick "Save to Files", a cloud app, or send it
+  elsewhere. The app cannot see what the user chose.
+
+Smallest options for a real "Save as" dialog (none implemented, to be
+decided):
+
+| Option | License | Notes |
+|---|---|---|
+| Extend the existing channel with `ACTION_CREATE_DOCUMENT` | none (own Kotlin) | about 40 lines plus a result handler; no new dependency; we keep control; Android only, as the channel already is |
+| [`flutter_file_dialog`](https://pub.dev/packages/flutter_file_dialog) 3.3.3 (kineapps.com) | BSD-3-Clause | "Save a file to a selected location"; the page shows a save from a file path; Android and iOS |
+| [`file_saver`](https://pub.dev/packages/file_saver) 0.7.0 (hassanansari.dev) | BSD-3-Clause | all platforms; its Android "Save as" appears to use a document URI; its other modes write to fixed folders |

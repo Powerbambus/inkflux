@@ -20,4 +20,4 @@ export 'src/reader.dart'
 export 'src/sha256.dart' show sha256Hex;
 export 'src/strokes_codec.dart' show decodeStrokes, encodeStrokes;
 export 'src/varint.dart';
-export 'src/writer.dart' show validateDocument, writeOnf;
+export 'src/writer.dart' show patchOnf, validateDocument, writeOnf;

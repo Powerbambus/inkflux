@@ -1,0 +1,100 @@
+// SPDX-FileCopyrightText: 2026 Lukas Heine (Heine Studios) and InkFlux contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+library;
+
+import '../elements.dart';
+import '../page.dart';
+
+/// Why a page cannot be edited.
+enum ReadOnlyReason {
+  /// The page could not be read at all.
+  unreadable,
+
+  /// The page holds data that InkFlux would lose when it writes the page
+  /// again (chunks or shape types it does not know, ink of the removed
+  /// tool).
+  keepsDataItCannotWrite,
+
+  /// The file has a newer format version than this app writes.
+  newerVersion,
+}
+
+/// One layer of an [EditablePage]. Assets and text objects are not edited;
+/// the ink can change.
+final class EditableLayer {
+  EditableLayer(this.number, this.assets, this.texts, List<Ink> ink)
+    : ink = List.of(ink);
+
+  final int number;
+  final List<AssetElement> assets;
+  final List<TextElement> texts;
+
+  /// In drawing order, first to last. Changed only by commands.
+  final List<Ink> ink;
+}
+
+/// A page as the editor holds it.
+final class EditablePage {
+  EditablePage({
+    required this.index,
+    required this.id,
+    required this.content,
+    required this.readOnlyReason,
+  }) : layers = [
+         for (final l in content?.layers ?? const <PageLayer>[])
+           EditableLayer(l.number, l.assets, l.texts, l.ink),
+       ];
+
+  /// Position in the document (0-based).
+  final int index;
+
+  /// Identifier in the file (`p00001`).
+  final String id;
+
+  /// The page as it was loaded: size and background (these do not change),
+  /// or null for an unreadable page.
+  final PageContent? content;
+  final ReadOnlyReason? readOnlyReason;
+
+  /// In ascending order of layer number.
+  final List<EditableLayer> layers;
+
+  bool get isEditable => readOnlyReason == null;
+
+  int get width => content?.width ?? 0;
+  int get height => content?.height ?? 0;
+
+  // SPEC-AMBIGUITY: the spec has no active layer (SPEC-FINDINGS F31).
+  /// The layer that new ink goes to: the highest one, so that it is drawn on
+  /// top of everything (also above text). A page without layers gets layer 1.
+  int get topLayer => layers.isEmpty ? 1 : layers.last.number;
+
+  /// The layer [number], created (in order) if the page has no such layer.
+  EditableLayer layer(int number) {
+    for (final l in layers) {
+      if (l.number == number) return l;
+    }
+    final created = EditableLayer(number, const [], const [], const []);
+    layers
+      ..add(created)
+      ..sort((a, b) => a.number.compareTo(b.number));
+    return created;
+  }
+
+  /// All ink in drawing order (layer by layer).
+  Iterable<Ink> get allInk sync* {
+    for (final l in layers) {
+      yield* l.ink;
+    }
+  }
+
+  /// A stroke id that no ink of this page uses (Section 7.4.1).
+  int nextInkId() {
+    var max = 0;
+    for (final i in allInk) {
+      if (i.id > max) max = i.id;
+    }
+    return max + 1;
+  }
+}

@@ -66,3 +66,61 @@ void paintPage(
   );
   if (content != null) canvas.drawPicture(content);
 }
+
+/// Paints the background and all layers of an editable page, limited to
+/// [region] (in coord units; null for everything).
+///
+/// Ink outside the region is skipped without being drawn, so a small area of
+/// a page with thousands of strokes stays cheap. The drawing order is that of
+/// [recordPageContent]. A page without content paints nothing.
+void paintEditablePage(
+  ui.Canvas canvas,
+  EditablePage page,
+  Map<String, ui.Image> images,
+  RenderStrings strings, {
+  required double pixelInCoord,
+  InkBounds? region,
+}) {
+  final content = page.content;
+  if (content == null) return;
+  final pageRect = ui.Rect.fromLTWH(
+    0,
+    0,
+    content.width.toDouble(),
+    content.height.toDouble(),
+  );
+  canvas
+    ..save()
+    ..clipRect(
+      region == null
+          ? pageRect
+          : pageRect.intersect(
+              ui.Rect.fromLTRB(
+                region.left,
+                region.top,
+                region.right,
+                region.bottom,
+              ),
+            ),
+    );
+  paintBackground(
+    canvas,
+    content.background,
+    content.width,
+    content.height,
+    pixelInCoord,
+  );
+  for (final layer in page.layers) {
+    for (final a in layer.assets) {
+      paintAsset(canvas, a, images[a.assetPath], strings);
+    }
+    for (final t in layer.texts) {
+      paintText(canvas, t);
+    }
+    for (final ink in layer.ink) {
+      if (region != null && !ink.bounds.intersects(region)) continue;
+      paintInk(canvas, ink);
+    }
+  }
+  canvas.restore();
+}

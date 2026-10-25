@@ -12,6 +12,10 @@ abstract class FolderService {
   /// directory of the app is supported for now (see docs/android-storage.md).
   bool get canChooseFolder;
 
+  /// Whether the notes live inside the app (Android): they are removed with
+  /// the app or its data, and export is the way to keep a copy.
+  bool get storesInsideApp;
+
   /// Asks the user for a folder with the system dialog; null if cancelled.
   Future<String?> chooseFolder(String dialogTitle);
 
@@ -25,6 +29,9 @@ class PlatformFolderService implements FolderService {
 
   @override
   bool get canChooseFolder => !Platform.isAndroid && !Platform.isIOS;
+
+  @override
+  bool get storesInsideApp => Platform.isAndroid;
 
   @override
   Future<String?> chooseFolder(String dialogTitle) =>

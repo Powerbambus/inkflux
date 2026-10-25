@@ -7,12 +7,14 @@ import 'package:flutter/material.dart';
 import 'package:inkflux_storage/inkflux_storage.dart';
 import 'package:inkflux_storage/local.dart';
 
+import 'exchange/file_exchange.dart';
 import 'file_opening.dart';
 import 'l10n/app_localizations.dart';
 import 'library/library_controller.dart';
 import 'settings/app_settings.dart';
 import 'settings/folder_service.dart';
 import 'theme/ink_tokens.dart';
+import 'ui/exchange_actions.dart';
 import 'ui/library_screen.dart';
 import 'ui/onboarding_screen.dart';
 import 'ui/settings_screen.dart';
@@ -47,6 +49,7 @@ class AppRoot extends StatefulWidget {
     super.key,
     required this.settingsStore,
     required this.folders,
+    required this.exchange,
     this.storageFactory = openLocalFolder,
     this.initialFile,
     this.reader = readFileFromDisk,
@@ -55,6 +58,7 @@ class AppRoot extends StatefulWidget {
 
   final SettingsStore settingsStore;
   final FolderService folders;
+  final FileExchange exchange;
   final StorageFactory storageFactory;
 
   /// A file to open at start (command-line argument).
@@ -73,11 +77,36 @@ class _AppRootState extends State<AppRoot> {
   _Session? _session;
   String? _unavailablePath;
   bool _booting = true;
+  StreamSubscription<IncomingNote>? _incomingSub;
+
+  /// A file that other apps handed to us before the library was ready.
+  IncomingNote? _pendingIncoming;
 
   @override
   void initState() {
     super.initState();
+    _incomingSub = widget.exchange.incoming.listen(_onIncoming);
     unawaited(_boot());
+  }
+
+  void _onIncoming(IncomingNote note) {
+    _pendingIncoming = note;
+    _processIncoming();
+  }
+
+  /// Imports and opens a file handed over by another app, as soon as the
+  /// library exists. The collision rule of the import applies.
+  void _processIncoming() {
+    final note = _pendingIncoming;
+    final session = _session;
+    if (note == null || session == null || _booting) return;
+    _pendingIncoming = null;
+    // Not after the next frame: a frame may not be scheduled.
+    unawaited(
+      Future<void>.microtask(() {
+        if (mounted) unawaited(importIncoming(context, session.library, note));
+      }),
+    );
   }
 
   Future<void> _boot() async {
@@ -88,8 +117,10 @@ class _AppRootState extends State<AppRoot> {
     _settings = settings;
     final path = settings.value.localFolderPath;
     if (settings.value.isConfigured && path != null) await _open(path);
+    _pendingIncoming ??= await widget.exchange.takeInitialIncoming();
     if (!mounted) return;
     setState(() => _booting = false);
+    _processIncoming();
     final file = widget.initialFile;
     if (file != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -119,6 +150,7 @@ class _AppRootState extends State<AppRoot> {
 
   @override
   void dispose() {
+    unawaited(_incomingSub?.cancel());
     unawaited(_session?.close());
     _settings?.dispose();
     super.dispose();
@@ -141,6 +173,7 @@ class _AppRootState extends State<AppRoot> {
     );
     await _open(path);
     if (mounted) setState(() {});
+    _processIncoming();
   }
 
   /// "Change folder" in the settings.
@@ -207,7 +240,10 @@ class _AppRootState extends State<AppRoot> {
     if (unavailable != null) {
       return _unavailable(context, unavailable);
     }
-    return OnboardingScreen(onContinue: _continueOnboarding);
+    return OnboardingScreen(
+      onContinue: _continueOnboarding,
+      storesInsideApp: widget.folders.storesInsideApp,
+    );
   }
 
   Widget _unavailable(BuildContext context, String path) {

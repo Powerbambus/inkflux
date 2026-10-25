@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inkflux/editor/editor_screen.dart';
 import 'package:inkflux/library/new_note.dart';
 import 'package:inkflux/settings/app_settings.dart';
 import 'package:inkflux_storage/inkflux_storage.dart';
@@ -705,11 +706,12 @@ void main() {
   });
 
   group('opening', () {
-    testWidgets('a note opens in the viewer', (tester) async {
+    testWidgets('a note opens in the editor', (tester) async {
       await pumpApp(tester, storage: storage);
       await tester.tap(find.text('Einkaufsliste'));
       await tester.pumpAndSettle();
       expect(find.text('1 / 1'), findsOneWidget);
+      expect(find.byType(EditorScreen), findsOneWidget);
     });
 
     testWidgets('a damaged note is reported, not a crash', (tester) async {

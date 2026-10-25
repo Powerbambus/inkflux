@@ -11,7 +11,7 @@ import '../library/library_controller.dart';
 import 'dialogs.dart';
 import 'errors.dart';
 
-enum EntryAction { rename, move, delete }
+enum EntryAction { rename, move, export, delete }
 
 /// Opens a note in the viewer. A PDF file is only a plain file for now.
 Future<void> openEntry(
@@ -32,7 +32,13 @@ Future<void> openEntry(
     name: entry.name,
   );
   if (read == null || !context.mounted) return;
-  await openBytes(context, () async => read.bytes);
+  await openBytes(
+    context,
+    () async => read.bytes,
+    storage: library.storage,
+    path: entry.path,
+    token: read.version,
+  );
 }
 
 Future<void> renameEntry(

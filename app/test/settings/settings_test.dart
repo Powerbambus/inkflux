@@ -288,13 +288,13 @@ void main() {
       await openSettings(
         tester,
         size: phone,
-        folders: FakeFolderService(canChoose: false),
+        folders: FakeFolderService(canChoose: false, insideApp: true),
       );
       expect(find.text('Storage & sync'), findsOneWidget);
       expect(find.text('About'), findsOneWidget);
       await tester.tap(find.text('Storage & sync'));
       await tester.pumpAndSettle();
-      expect(find.textContaining("app's own folder"), findsOneWidget);
+      expect(find.textContaining('stored inside the app'), findsWidgets);
       expect(find.text('Change folder'), findsNothing);
     });
 
