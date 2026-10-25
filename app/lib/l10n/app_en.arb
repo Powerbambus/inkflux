@@ -1438,6 +1438,12 @@
   "@insertPdfAction": {
     "description": "Button that adds the PDF pages."
   },
+  "toolLaser": "Laser pointer",
+  "@toolLaser": {"description": "Name of the tool that shows a pointer dot on the page without changing the note."},
+  "menuFullscreen": "Fullscreen",
+  "@menuFullscreen": {"description": "Menu entry and button that hide the bars and show the page alone."},
+  "fullscreenExit": "Exit fullscreen",
+  "@fullscreenExit": {"description": "Button that brings the bars back."},
   "pageCannotBeCopied": "This page cannot be copied.",
   "@pageCannotBeCopied": {
     "description": "Message for an unreadable page."

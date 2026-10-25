@@ -18,6 +18,7 @@ InkIconData iconOfTool(EditorTool tool) => switch (tool) {
   EditorTool.eraser => InkIcons.eraser,
   EditorTool.select => InkIcons.selectInk,
   EditorTool.text => InkIcons.text,
+  EditorTool.laser => InkIcons.laser,
 };
 
 String nameOfBrush(AppLocalizations l10n, EditorTool tool) => switch (tool) {
@@ -28,11 +29,12 @@ String nameOfBrush(AppLocalizations l10n, EditorTool tool) => switch (tool) {
   EditorTool.eraser => l10n.toolEraser,
   EditorTool.select => l10n.toolSelect,
   EditorTool.text => l10n.toolText,
+  EditorTool.laser => l10n.toolLaser,
 };
 
 /// The tools of the toolbar: the pen (with the brush chosen last), the
 /// highlighter, the eraser and the selection.
-enum _Slot { pen, highlighter, eraser, select, text, image }
+enum _Slot { pen, highlighter, eraser, select, text, laser, image }
 
 /// The tool buttons. Tapping the button of the tool that is already
 /// selected opens its settings.
@@ -64,7 +66,7 @@ class ToolButtons extends StatelessWidget {
           if (s == _Slot.image) {
             return ToolButton(
               key: const Key('tool-image'),
-              size: 40,
+              size: pill ? 36 : 40,
               tooltip: l10n.toolImage,
               icon: InkIcons.image,
               selected: false,
@@ -81,6 +83,7 @@ class ToolButtons extends StatelessWidget {
             _Slot.eraser => (EditorTool.eraser, l10n.toolEraser, 'tool-eraser'),
             _Slot.select => (EditorTool.select, l10n.toolSelect, 'tool-select'),
             _Slot.text => (EditorTool.text, l10n.toolText, 'tool-text'),
+            _Slot.laser => (EditorTool.laser, l10n.toolLaser, 'tool-laser'),
             _Slot.image => throw StateError('handled above'),
           };
           final selected = s == _Slot.pen
@@ -90,7 +93,7 @@ class ToolButtons extends StatelessWidget {
           final text = s == _Slot.pen ? nameOfBrush(l10n, tool) : label;
           return ToolButton(
             key: Key(key),
-            size: 40,
+            size: pill ? 36 : 40,
             tooltip: s == _Slot.pen ? '${l10n.toolPen}: $text' : text,
             icon: iconOfTool(tool),
             selected: selected,
@@ -285,6 +288,8 @@ class WidthPresets extends StatelessWidget {
     EditorTool.highlighter => const [300, 450, 650],
     // Small annotation, body text, heading (Section 8.4.3).
     EditorTool.text => const [353, 423, 706],
+    // Dot sizes of the laser pointer in logical pixels.
+    EditorTool.laser => const [6, 9, 14],
     _ => const [30, 60, 110],
   };
 
@@ -402,7 +407,8 @@ Future<void> showPenSettings(
 ) async {
   if (tool == EditorTool.eraser ||
       tool == EditorTool.select ||
-      tool == EditorTool.text) {
+      tool == EditorTool.text ||
+      tool == EditorTool.laser) {
     return;
   }
   await showModalBottomSheet<void>(

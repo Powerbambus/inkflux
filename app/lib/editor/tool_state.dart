@@ -13,6 +13,7 @@ enum EditorTool {
   eraser,
   select,
   text,
+  laser,
 }
 
 /// The brushes behind the pen button of the toolbar.
@@ -28,7 +29,10 @@ extension EditorToolPen on EditorTool {
     EditorTool.fountain => PenTool.fountain,
     EditorTool.pencil => PenTool.pencil,
     EditorTool.highlighter => PenTool.highlighter,
-    EditorTool.eraser || EditorTool.select || EditorTool.text => null,
+    EditorTool.eraser ||
+    EditorTool.select ||
+    EditorTool.text ||
+    EditorTool.laser => null,
   };
 }
 
@@ -58,6 +62,9 @@ const highlighterPalette = <InkColor>[
 /// 10 pt, 423 about 12 pt, 706 about 20 pt).
 const textSizeRange = (min: 200, max: 2000);
 
+/// The size of the laser pointer dot, in logical pixels on the screen.
+const laserSizeRange = (min: 4, max: 30);
+
 /// Widths in coord units (1/100 mm) that the width control offers.
 const penWidthRange = (min: 20, max: 200);
 const highlighterWidthRange = (min: 200, max: 800);
@@ -72,6 +79,7 @@ class ToolState extends ChangeNotifier {
     EditorTool.pencil: penPalette[0],
     EditorTool.highlighter: highlighterPalette[0],
     EditorTool.text: penPalette[0],
+    EditorTool.laser: InkColor(229, 72, 77, 255),
   };
   final _widths = <EditorTool, int>{
     EditorTool.ballpoint: 40,
@@ -79,6 +87,7 @@ class ToolState extends ChangeNotifier {
     EditorTool.pencil: 50,
     EditorTool.highlighter: 450,
     EditorTool.text: 423,
+    EditorTool.laser: 9,
   };
   bool _fingerDraws = false;
   bool _textBold = false;
@@ -205,6 +214,7 @@ class ToolState extends ChangeNotifier {
           final range = switch (tool) {
             EditorTool.highlighter => highlighterWidthRange,
             EditorTool.text => textSizeRange,
+            EditorTool.laser => laserSizeRange,
             _ => penWidthRange,
           };
           _widths[tool] = v.clamp(range.min, range.max);

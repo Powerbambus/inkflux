@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -82,6 +83,10 @@ class _EditorScreenState extends State<EditorScreen>
   bool _quickOpen = false;
   bool _conflictOpen = false;
 
+  /// The bars are hidden and the page is shown alone (also on a phone, where
+  /// the system bars go as well).
+  bool _fullscreen = false;
+
   /// The text box that is being edited, if any.
   _TextEdit? _edit;
   final Object _editGroup = Object();
@@ -161,6 +166,10 @@ class _EditorScreenState extends State<EditorScreen>
     _thumbnails?.dispose();
     _tiles?.dispose();
     _images?.dispose();
+    if (_fullscreen) {
+      _fullscreen = false;
+      _applySystemUi();
+    }
     _tools.removeListener(_onTools);
     _edit?.dispose();
     unawaited(_toolSaver?.dispose());
@@ -515,6 +524,30 @@ class _EditorScreenState extends State<EditorScreen>
       name: name,
     );
     if (done == false) _tell(l10n.renameNeedsSave);
+  }
+
+  // --- fullscreen ------------------------------------------------------------
+
+  void _setFullscreen(bool on) {
+    if (on == _fullscreen) return;
+    _finishEdit();
+    setState(() {
+      _fullscreen = on;
+      _quickOpen = false;
+    });
+    _applySystemUi();
+  }
+
+  /// Hides the status and navigation bars of a phone or tablet in fullscreen.
+  /// A desktop window is not made fullscreen: that needs a platform plugin;
+  /// the app only hides its own bars there.
+  void _applySystemUi() {
+    if (!(Platform.isAndroid || Platform.isIOS)) return;
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(
+        _fullscreen ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+      ).catchError((Object _) {}),
+    );
   }
 
   // --- text ------------------------------------------------------------------
@@ -1194,10 +1227,15 @@ class _EditorScreenState extends State<EditorScreen>
     final doc = widget.document;
     final tiles = _tiles!;
     final wide = MediaQuery.sizeOf(context).width >= 720;
+    // The system navigation bar: the page is drawn behind it.
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_leave());
+        if (didPop) return;
+        // The first step back brings the bars back.
+        if (_fullscreen) return _setFullscreen(false);
+        unawaited(_leave());
       },
       child: CallbackShortcuts(
         bindings: {
@@ -1213,141 +1251,176 @@ class _EditorScreenState extends State<EditorScreen>
           },
           const SingleActivator(LogicalKeyboardKey.escape): () {
             if (_edit != null) return _finishEdit();
-            _viewport.currentState?.clearSelection();
+            if (_selectionInfo.value.count > 0) {
+              return _viewport.currentState?.clearSelection();
+            }
+            if (_fullscreen) _setFullscreen(false);
           },
+          const SingleActivator(LogicalKeyboardKey.f11): () =>
+              _setFullscreen(!_fullscreen),
         },
         child: Focus(
           autofocus: true,
           child: Scaffold(
-            appBar: AppBar(
-              leading: BackButton(onPressed: () => unawaited(_leave())),
-              title: ListenableBuilder(
-                listenable: _session,
-                builder: (context, _) => _FileTitle(
-                  name: _fileTitle(),
-                  tooltip: l10n.menuRename,
-                  onTap: _rename,
-                ),
-              ),
-              actions: [
-                _SaveChip(session: _session, onTap: _onSaveChipTap),
-                ListenableBuilder(
-                  listenable: _session,
-                  builder: (context, _) => IconButton(
-                    tooltip: l10n.editorUndo,
-                    icon: InkIcon(
-                      InkIcons.undo,
-                      color: _editor.canUndo ? t.text : t.subtle,
+            appBar: _fullscreen
+                ? null
+                : AppBar(
+                    leading: BackButton(onPressed: () => unawaited(_leave())),
+                    title: ListenableBuilder(
+                      listenable: _session,
+                      builder: (context, _) => _FileTitle(
+                        name: _fileTitle(),
+                        tooltip: l10n.menuRename,
+                        onTap: _rename,
+                      ),
                     ),
-                    onPressed: _editor.canUndo ? _undo : null,
-                  ),
-                ),
-                ListenableBuilder(
-                  listenable: _session,
-                  builder: (context, _) => IconButton(
-                    tooltip: l10n.editorRedo,
-                    icon: InkIcon(
-                      InkIcons.redo,
-                      color: _editor.canRedo ? t.text : t.subtle,
-                    ),
-                    onPressed: _editor.canRedo ? _redo : null,
-                  ),
-                ),
-                IconButton(
-                  key: const Key('pages-button'),
-                  tooltip: l10n.pagesTitle,
-                  isSelected: wide && _stripOpen,
-                  icon: InkIcon(
-                    InkIcons.pages,
-                    color: wide && _stripOpen ? t.accent : t.text,
-                  ),
-                  onPressed: () {
-                    if (wide) {
-                      setState(() => _stripOpen = !_stripOpen);
-                    } else {
-                      unawaited(_openOverview());
-                    }
-                  },
-                ),
-                PopupMenuButton<String>(
-                  key: const Key('more-menu'),
-                  tooltip: l10n.moreActions,
-                  icon: InkIcon(InkIcons.more, color: t.text),
-                  onSelected: (v) {
-                    switch (v) {
-                      case 'add':
-                        _addPage();
-                      case 'duplicate':
-                        _duplicatePage();
-                      case 'pdf':
-                        unawaited(_insertPdf());
-                      case 'delete':
-                        unawaited(_deletePage());
-                      case 'all':
-                        unawaited(_openOverview());
-                      case 'notices':
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => NoticesScreen(
-                              document: doc,
-                              notices: List.of(_notices),
+                    actions: [
+                      _SaveChip(
+                        session: _session,
+                        onTap: _onSaveChipTap,
+                        compact: !wide,
+                      ),
+                      ListenableBuilder(
+                        listenable: _session,
+                        builder: (context, _) => IconButton(
+                          tooltip: l10n.editorUndo,
+                          icon: InkIcon(
+                            InkIcons.undo,
+                            color: _editor.canUndo ? t.text : t.subtle,
+                          ),
+                          onPressed: _editor.canUndo ? _undo : null,
+                        ),
+                      ),
+                      ListenableBuilder(
+                        listenable: _session,
+                        builder: (context, _) => IconButton(
+                          tooltip: l10n.editorRedo,
+                          icon: InkIcon(
+                            InkIcons.redo,
+                            color: _editor.canRedo ? t.text : t.subtle,
+                          ),
+                          onPressed: _editor.canRedo ? _redo : null,
+                        ),
+                      ),
+                      // On a phone the menu has it: the bar is full.
+                      if (wide)
+                        IconButton(
+                          key: const Key('fullscreen-button'),
+                          tooltip: l10n.menuFullscreen,
+                          icon: InkIcon(InkIcons.fullscreen, color: t.text),
+                          onPressed: () => _setFullscreen(true),
+                        ),
+                      IconButton(
+                        key: const Key('pages-button'),
+                        tooltip: l10n.pagesTitle,
+                        isSelected: wide && _stripOpen,
+                        icon: InkIcon(
+                          InkIcons.pages,
+                          color: wide && _stripOpen ? t.accent : t.text,
+                        ),
+                        onPressed: () {
+                          if (wide) {
+                            setState(() => _stripOpen = !_stripOpen);
+                          } else {
+                            unawaited(_openOverview());
+                          }
+                        },
+                      ),
+                      PopupMenuButton<String>(
+                        key: const Key('more-menu'),
+                        tooltip: l10n.moreActions,
+                        icon: InkIcon(InkIcons.more, color: t.text),
+                        onSelected: (v) {
+                          switch (v) {
+                            case 'add':
+                              _addPage();
+                            case 'duplicate':
+                              _duplicatePage();
+                            case 'pdf':
+                              unawaited(_insertPdf());
+                            case 'fullscreen':
+                              _setFullscreen(true);
+                            case 'delete':
+                              unawaited(_deletePage());
+                            case 'all':
+                              unawaited(_openOverview());
+                            case 'notices':
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => NoticesScreen(
+                                    document: doc,
+                                    notices: List.of(_notices),
+                                  ),
+                                ),
+                              );
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: 'add',
+                            child: _MenuRow(InkIcons.plus, l10n.addPage),
+                          ),
+                          PopupMenuItem(
+                            key: const Key('menu-fullscreen'),
+                            value: 'fullscreen',
+                            child: _MenuRow(
+                              InkIcons.fullscreen,
+                              l10n.menuFullscreen,
                             ),
                           ),
-                        );
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      value: 'add',
-                      child: _MenuRow(InkIcons.plus, l10n.addPage),
-                    ),
-                    PopupMenuItem(
-                      key: const Key('menu-insert-pdf'),
-                      value: 'pdf',
-                      child: _MenuRow(InkIcons.pages, l10n.menuInsertPdf),
-                    ),
-                    PopupMenuItem(
-                      value: 'duplicate',
-                      child: _MenuRow(InkIcons.duplicate, l10n.duplicatePage),
-                    ),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: _MenuRow(
-                        InkIcons.trash,
-                        l10n.deletePage,
-                        danger: true,
-                      ),
-                    ),
-                    const PopupMenuDivider(),
-                    PopupMenuItem(
-                      value: 'all',
-                      child: _MenuRow(InkIcons.pages, l10n.allPages),
-                    ),
-                    PopupMenuItem(
-                      value: 'notices',
-                      child: Row(
-                        children: [
-                          Badge(
-                            isLabelVisible: _notices.isNotEmpty,
-                            label: Text('${_notices.length}'),
-                            child: const Icon(Icons.info_outline, size: 22),
+                          PopupMenuItem(
+                            key: const Key('menu-insert-pdf'),
+                            value: 'pdf',
+                            child: _MenuRow(InkIcons.pages, l10n.menuInsertPdf),
                           ),
-                          const SizedBox(width: 12),
-                          Text(l10n.noticesTooltip),
+                          PopupMenuItem(
+                            value: 'duplicate',
+                            child: _MenuRow(
+                              InkIcons.duplicate,
+                              l10n.duplicatePage,
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: _MenuRow(
+                              InkIcons.trash,
+                              l10n.deletePage,
+                              danger: true,
+                            ),
+                          ),
+                          const PopupMenuDivider(),
+                          PopupMenuItem(
+                            value: 'all',
+                            child: _MenuRow(InkIcons.pages, l10n.allPages),
+                          ),
+                          PopupMenuItem(
+                            value: 'notices',
+                            child: Row(
+                              children: [
+                                Badge(
+                                  isLabelVisible: _notices.isNotEmpty,
+                                  label: Text('${_notices.length}'),
+                                  child: const Icon(
+                                    Icons.info_outline,
+                                    size: 22,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Text(l10n.noticesTooltip),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                    ],
+                  ),
             body: Column(
               children: [
-                if (wide) _toolBar(wide: true),
+                if (wide && !_fullscreen) _toolBar(wide: true),
                 Expanded(
                   child: Row(
                     children: [
-                      if (wide && _stripOpen)
+                      if (wide && _stripOpen && !_fullscreen)
                         ListenableBuilder(
                           listenable: _currentPage,
                           builder: (context, _) => PageStrip(
@@ -1398,22 +1471,49 @@ class _EditorScreenState extends State<EditorScreen>
                             Positioned(
                               left: 0,
                               right: 0,
-                              bottom: wide ? 16 : 80,
+                              bottom:
+                                  (wide && !_fullscreen ? 16 : 80) +
+                                  bottomInset,
                               child: Center(child: _pageNavigator(l10n)),
                             ),
-                            if (!wide && _quickOpen)
+                            if ((!wide || _fullscreen) && _quickOpen)
                               Positioned(
                                 left: 8,
                                 right: 8,
-                                bottom: 76,
+                                bottom: 76 + bottomInset,
                                 child: Center(child: _quickStrip()),
                               ),
-                            if (!wide)
+                            if (!wide || _fullscreen)
                               Positioned(
                                 left: 0,
                                 right: 0,
-                                bottom: 16,
-                                child: Center(child: _toolBar(wide: false)),
+                                bottom: 16 + bottomInset,
+                                // A very narrow screen shrinks the bar to fit.
+                                child: Center(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                      child: _toolBar(wide: false),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (_fullscreen)
+                              Positioned(
+                                right: 12,
+                                top: 12,
+                                child: IconButton.filledTonal(
+                                  key: const Key('fullscreen-exit'),
+                                  tooltip: l10n.fullscreenExit,
+                                  onPressed: () => _setFullscreen(false),
+                                  icon: InkIcon(
+                                    InkIcons.exitFullscreen,
+                                    color: t.text,
+                                  ),
+                                ),
                               ),
                           ],
                         ),
@@ -1519,10 +1619,17 @@ class _MenuRow extends StatelessWidget {
 enum _ConflictChoice { copy, loadTheirs, overwrite, later }
 
 class _SaveChip extends StatelessWidget {
-  const _SaveChip({required this.session, required this.onTap});
+  const _SaveChip({
+    required this.session,
+    required this.onTap,
+    this.compact = false,
+  });
 
   final EditorSession session;
   final VoidCallback onTap;
+
+  /// Only the icon, for a phone, where the app bar has little room.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -1557,13 +1664,15 @@ class _SaveChip extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 16, color: color),
-                  const SizedBox(width: 4),
-                  Text(
-                    label,
-                    key: const Key('save-state'),
-                    style: TextStyle(color: color, fontSize: 13),
-                  ),
+                  Icon(icon, size: compact ? 20 : 16, color: color),
+                  if (!compact) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      label,
+                      key: const Key('save-state'),
+                      style: TextStyle(color: color, fontSize: 13),
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -181,6 +181,7 @@ class _WideLibrary extends StatelessWidget {
         ),
     ];
     final state = _stateOrNull(context, library);
+    final insets = MediaQuery.paddingOf(context);
     return Scaffold(
       backgroundColor: t.background,
       body: Row(
@@ -195,7 +196,12 @@ class _WideLibrary extends StatelessWidget {
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+              padding: EdgeInsets.fromLTRB(
+                32,
+                24 + insets.top,
+                32 + insets.right,
+                24 + insets.bottom,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -410,8 +416,14 @@ class _SidebarState extends State<_Sidebar> {
     final l10n = AppLocalizations.of(context);
     final t = context.ink;
     final library = widget.library;
+    final insets = MediaQuery.paddingOf(context);
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 20, 14, 0),
+      padding: EdgeInsets.fromLTRB(
+        14 + insets.left,
+        20 + insets.top,
+        14,
+        insets.bottom,
+      ),
       decoration: BoxDecoration(
         color: t.surface,
         border: Border(right: BorderSide(color: t.border)),

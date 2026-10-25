@@ -279,6 +279,9 @@
   "insertPdfTitle": "PDF-Seiten einfügen",
   "insertPdfBody": "{count, plural, =1{Die Seite von „{name}“ nach Seite {at} einfügen?} other{Die {count} Seiten von „{name}“ nach Seite {at} einfügen?}}",
   "insertPdfAction": "Einfügen",
+  "toolLaser": "Laserpointer",
+  "menuFullscreen": "Vollbild",
+  "fullscreenExit": "Vollbild beenden",
   "pageCannotBeCopied": "Diese Seite lässt sich nicht kopieren.",
   "previousPage": "Vorherige Seite",
   "nextPage": "Nächste Seite"

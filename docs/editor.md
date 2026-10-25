@@ -162,11 +162,27 @@ thumbnails. In the tests the PDF library is found in the build directory
 (`.dart_tool/hooks_runner/shared/pdfium_dart`) or by the environment variable
 `INKFLUX_PDFIUM`; without it the PDF tests are skipped.
 
+## Laser pointer and fullscreen
+
+The laser pointer is a tool (a button of the toolbar): wherever a pen, a
+finger or the mouse is, the page shows a dot with a short fading tail. It
+works on every page, also on one that cannot be edited, and writes nothing:
+no change, no undo step. Its colour and size (6, 9 or 14 pixels) are those of
+the toolbar. A mouse or a pen that hovers shows the dot as well; two fingers
+move and zoom the page while the laser is chosen, as with the select tool.
+
+Fullscreen (the button at the end of the app bar on wide screens, "Fullscreen"
+in the menu, F11) hides the app bar, the toolbar of the wide layout and the page
+strip. The tools float at the bottom as on a phone, a button at the top right,
+Escape, F11 and the back button leave it. On Android and iOS the system bars
+go too (immersive mode); a desktop window is not switched to the screen's
+fullscreen, which would need a platform plugin.
+
 ## Toolbar
 
 Round, icon-only tool buttons: Pen (the brush chosen last: Ballpoint,
-Fountain or Pencil), Highlighter, Eraser, Select, Text, and Image (which adds
-a picture and is no tool); the selected one is filled with the
+Fountain or Pencil), Highlighter, Eraser, Select, Text, Laser pointer, and
+Image (which adds a picture and is no tool); the selected one is filled with the
 accent. Tapping the selected button opens the settings: brush, colour, width,
 "Draw with finger". On wide screens the colours and three widths of the tool
 are in the bar itself. On a phone the bar floats at the bottom; its colour

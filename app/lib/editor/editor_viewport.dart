@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide Ink;
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart';
 import 'package:inkflux_core/inkflux_core.dart';
 
@@ -176,6 +177,46 @@ class _SelectionView {
   final List<Offset>? lasso;
 }
 
+/// One place the laser pointer was at, on the screen.
+class _LaserPoint {
+  const _LaserPoint(this.at, this.time);
+
+  final Offset at;
+  final Duration time;
+}
+
+/// What the painter shows of the laser pointer.
+class _LaserView {
+  const _LaserView({
+    required this.trail,
+    required this.now,
+    required this.last,
+    required this.down,
+    required this.active,
+    required this.at,
+    required this.color,
+    required this.radius,
+  });
+
+  /// The pointer has been used lately: the dot is shown at [at].
+  final bool active;
+  final Offset at;
+  final List<_LaserPoint> trail;
+  final Duration now;
+
+  /// When the pointer last moved.
+  final Duration last;
+  final bool down;
+  final Color color;
+  final double radius;
+}
+
+/// How long the tail of the laser pointer lasts, how long the dot stays
+/// after the pointer stopped, and how long it takes to fade out.
+const _laserTrailLife = Duration(milliseconds: 700);
+const _laserHold = Duration(milliseconds: 600);
+const _laserFade = Duration(milliseconds: 500);
+
 /// The smallest size of an image on the page, in coord units (2 mm).
 const _minImageSize = 200.0;
 
@@ -212,7 +253,8 @@ class _View {
   final Offset offset;
 }
 
-class EditorViewportState extends State<EditorViewport> {
+class EditorViewportState extends State<EditorViewport>
+    with SingleTickerProviderStateMixin {
   late List<_PageBox> _boxes;
   late double _contentWidth;
   late double _contentHeight;
@@ -227,6 +269,15 @@ class EditorViewportState extends State<EditorViewport> {
   double _pinchStartDistance = 0;
   double _pinchStartZoom = 1;
   Offset _pinchStartWorld = Offset.zero;
+
+  // The laser pointer: its tail on the screen, and the pointer that holds it.
+  final _trail = <_LaserPoint>[];
+  int? _laserPointer;
+  PointerDeviceKind _laserKind = PointerDeviceKind.stylus;
+  Offset _laserPos = Offset.zero;
+  Duration _laserNow = Duration.zero;
+  Duration _laserLast = Duration.zero;
+  Ticker? _laserTicker;
 
   // The pointer that draws or erases.
   int? _penPointer;
@@ -259,6 +310,12 @@ class EditorViewportState extends State<EditorViewport> {
   /// The current stroke while it is drawn, for tests.
   int get livePointCount => _stroke?.points.length ?? 0;
 
+  /// The places of the tail of the laser pointer, for tests.
+  int get laserTrailLength => _trail.length;
+
+  /// Whether the laser pointer is shown (or still fading), for tests.
+  bool get laserShown => _laserTicker?.isActive ?? false;
+
   /// Current zoom, for tests.
   double get zoom => _view.value.zoom;
 
@@ -278,6 +335,50 @@ class EditorViewportState extends State<EditorViewport> {
     if (widget.tools.tool != EditorTool.select && _hasSelection) {
       clearSelection();
     }
+    if (widget.tools.tool != EditorTool.laser) _stopLaser();
+  }
+
+  // --- laser pointer ---------------------------------------------------------
+
+  void _laserAt(Offset screen) {
+    final ticker = _laserTicker ??= createTicker(_laserTick);
+    if (!ticker.isActive) {
+      // A new run of the ticker counts from zero; nothing of the old one is
+      // left.
+      _trail.clear();
+      _laserNow = Duration.zero;
+      ticker.start();
+    }
+    _laserLast = _laserNow;
+    _laserPos = screen;
+    _trail.add(_LaserPoint(screen, _laserNow));
+    if (_trail.length > 240) _trail.removeAt(0);
+    _live.bump();
+  }
+
+  void _laserTick(Duration elapsed) {
+    _laserNow = elapsed;
+    _trail.removeWhere((p) => elapsed - p.time > _laserTrailLife);
+    if (_laserPointer == null &&
+        _trail.isEmpty &&
+        elapsed - _laserLast > _laserHold + _laserFade) {
+      _laserTicker?.stop();
+    }
+    _live.bump();
+  }
+
+  void _stopLaser() {
+    _laserPointer = null;
+    _trail.clear();
+    _laserTicker?.stop();
+    _live.bump();
+  }
+
+  void _onHover(PointerHoverEvent e) {
+    // A mouse or a pen over the page shows the pointer without a touch.
+    if (widget.tools.tool != EditorTool.laser) return;
+    if (e.kind == PointerDeviceKind.touch) return;
+    if (_laserPointer == null) _laserAt(e.localPosition);
   }
 
   bool get _hasSelection =>
@@ -495,6 +596,7 @@ class EditorViewportState extends State<EditorViewport> {
     unawaited(_structureSubscription.cancel());
     unawaited(_changeSubscription.cancel());
     widget.tools.removeListener(_onTool);
+    _laserTicker?.dispose();
     _view.dispose();
     _live.dispose();
     super.dispose();
@@ -644,7 +746,8 @@ class EditorViewportState extends State<EditorViewport> {
   bool get _fingerActs =>
       widget.tools.fingerDraws ||
       widget.tools.tool == EditorTool.select ||
-      widget.tools.tool == EditorTool.text;
+      widget.tools.tool == EditorTool.text ||
+      widget.tools.tool == EditorTool.laser;
 
   bool _isEraser(PointerEvent e) =>
       widget.tools.tool == EditorTool.eraser ||
@@ -657,6 +760,25 @@ class EditorViewportState extends State<EditorViewport> {
         e.buttons & kMiddleMouseButton != 0) {
       _panPointer = e.pointer;
       return;
+    }
+    if (widget.tools.tool == EditorTool.laser) {
+      if (_draws(e)) {
+        if (_laserPointer != null) {
+          // A second finger turns the pointer into a pinch.
+          if (_laserKind == PointerDeviceKind.touch &&
+              e.kind == PointerDeviceKind.touch) {
+            _touches[_laserPointer!] = _laserPos;
+            _touches[e.pointer] = e.localPosition;
+            _laserPointer = null;
+            _restartTouchGesture();
+          }
+          return;
+        }
+        _laserPointer = e.pointer;
+        _laserKind = e.kind;
+        _laserAt(e.localPosition);
+        return;
+      }
     }
     final fingerOffPage =
         e.kind == PointerDeviceKind.touch &&
@@ -1207,6 +1329,10 @@ class EditorViewportState extends State<EditorViewport> {
       _setByUser(v.zoom, v.offset + e.delta);
       return;
     }
+    if (e.pointer == _laserPointer) {
+      _laserAt(e.localPosition);
+      return;
+    }
     if (e.pointer == _penPointer) {
       _penLast = e.localPosition;
       final live = _stroke!;
@@ -1229,6 +1355,9 @@ class EditorViewportState extends State<EditorViewport> {
   void _onUp(PointerUpEvent e) {
     if (e.pointer == _panPointer) {
       _panPointer = null;
+    } else if (e.pointer == _laserPointer) {
+      _laserPointer = null;
+      _laserLast = _laserNow;
     } else if (e.pointer == _penPointer) {
       final live = _stroke!;
       if (_selecting) {
@@ -1248,6 +1377,9 @@ class EditorViewportState extends State<EditorViewport> {
   void _onCancel(PointerCancelEvent e) {
     if (e.pointer == _panPointer) {
       _panPointer = null;
+    } else if (e.pointer == _laserPointer) {
+      _laserPointer = null;
+      _laserLast = _laserNow;
     } else if (e.pointer == _penPointer) {
       // The system took the pointer (a palm, a gesture): the stroke is not
       // finished and is dropped. Erasing that was done stays and is one step.
@@ -1346,6 +1478,7 @@ class EditorViewportState extends State<EditorViewport> {
           onPointerMove: _onMove,
           onPointerUp: _onUp,
           onPointerCancel: _onCancel,
+          onPointerHover: _onHover,
           onPointerSignal: _onSignal,
           child: ClipRect(
             child: CustomPaint(
@@ -1358,6 +1491,21 @@ class EditorViewportState extends State<EditorViewport> {
                 view: _view,
                 live: _live,
                 liveStroke: () => _stroke,
+                laser: () => _LaserView(
+                  trail: _trail,
+                  now: _laserNow,
+                  last: _laserLast,
+                  down: _laserPointer != null,
+                  active: _laserTicker?.isActive ?? false,
+                  at: _laserPos,
+                  color: Color(
+                    (widget.tools.colorOf(EditorTool.laser) ??
+                            const InkColor(229, 72, 77, 255))
+                        .argb,
+                  ),
+                  radius: (widget.tools.widthOf(EditorTool.laser) ?? 9)
+                      .toDouble(),
+                ),
                 selection: () => _SelectionView(
                   page: _selectionPage,
                   bounds: _selectionPage < 0 ? null : _selectionBounds(),
@@ -1397,6 +1545,7 @@ class _EditorPainter extends CustomPainter {
     required this.live,
     required this.liveStroke,
     required this.selection,
+    required this.laser,
     required this.accent,
     required this.erasing,
     required this.devicePixelRatio,
@@ -1414,6 +1563,7 @@ class _EditorPainter extends CustomPainter {
   final _Repaint live;
   final _Live? Function() liveStroke;
   final _SelectionView Function() selection;
+  final _LaserView Function() laser;
   final Color accent;
   final bool Function() erasing;
   final double devicePixelRatio;
@@ -1506,6 +1656,51 @@ class _EditorPainter extends CustomPainter {
       canvas.restore();
     }
     canvas.restore();
+    _paintLaser(canvas, laser());
+  }
+
+  /// The tail and the dot of the laser pointer, in screen coordinates.
+  void _paintLaser(Canvas canvas, _LaserView laser) {
+    if (!laser.active) return;
+    final trail = laser.trail;
+    final life = _laserTrailLife.inMicroseconds;
+    for (var i = 1; i < trail.length; i++) {
+      final age = (laser.now - trail[i].time).inMicroseconds;
+      final fade = (1 - age / life).clamp(0.0, 1.0);
+      if (fade <= 0) continue;
+      canvas.drawLine(
+        trail[i - 1].at,
+        trail[i].at,
+        Paint()
+          ..color = laser.color.withValues(alpha: 0.55 * fade)
+          ..strokeWidth = laser.radius * (0.4 + 1.2 * fade)
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+    // The dot stays where the pointer is, then fades.
+    final idle = laser.down ? Duration.zero : laser.now - laser.last;
+    final dot = idle <= _laserHold
+        ? 1.0
+        : (1 - (idle - _laserHold).inMicroseconds / _laserFade.inMicroseconds)
+              .clamp(0.0, 1.0);
+    if (dot <= 0) return;
+    final at = laser.at;
+    canvas
+      ..drawCircle(
+        at,
+        laser.radius * 2.6,
+        Paint()..color = laser.color.withValues(alpha: 0.22 * dot),
+      )
+      ..drawCircle(
+        at,
+        laser.radius,
+        Paint()..color = laser.color.withValues(alpha: dot),
+      )
+      ..drawCircle(
+        at,
+        laser.radius * 0.4,
+        Paint()..color = Colors.white.withValues(alpha: 0.9 * dot),
+      );
   }
 
   /// The box around the selection, and the lasso that is being drawn.

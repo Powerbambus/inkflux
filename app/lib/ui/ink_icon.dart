@@ -98,6 +98,25 @@ abstract final class InkIcons {
     'M12 10V4.5a1.5 1.5 0 013 0V11',
     'M15 11V6.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-.8a6 6 0 01-4.9-2.5L4 14.5a1.5 1.5 0 012.3-1.9L9 15.5v-4',
   ]);
+
+  /// The laser pointer: a dot with rays.
+  static const laser = InkIconData([
+    'M12 9a3 3 0 100 6 3 3 0 100-6',
+    'M12 3v3M12 18v3M3 12h3M18 12h3',
+    'M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1',
+  ]);
+  static const fullscreen = InkIconData([
+    'M4 9V5a1 1 0 011-1h4',
+    'M15 4h4a1 1 0 011 1v4',
+    'M20 15v4a1 1 0 01-1 1h-4',
+    'M9 20H5a1 1 0 01-1-1v-4',
+  ]);
+  static const exitFullscreen = InkIconData([
+    'M9 4v4a1 1 0 01-1 1H4',
+    'M20 9h-4a1 1 0 01-1-1V4',
+    'M15 20v-4a1 1 0 011-1h4',
+    'M4 15h4a1 1 0 011 1v4',
+  ]);
   static final image = InkIconData([
     _rr(3.5, 5, 17, 14, 2),
     'M3.5 16l5-5 4 4 3-3 5 5',
