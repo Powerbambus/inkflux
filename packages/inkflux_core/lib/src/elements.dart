@@ -425,4 +425,28 @@ final class AssetElement {
 
   /// Key of the asset file in [Document.assets].
   String get assetPath => 'assets/$hash.$extension';
+
+  /// A copy with another place, size or crop; [crop] null with [clearCrop]
+  /// removes the crop. Everything else is kept.
+  AssetElement copyWith({
+    int? x,
+    int? y,
+    int? width,
+    int? height,
+    ImageCrop? crop,
+    bool clearCrop = false,
+  }) => AssetElement(
+    id: id,
+    hash: hash,
+    extension: extension,
+    kind: kind,
+    status: status,
+    x: x ?? this.x,
+    y: y ?? this.y,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    crop: clearCrop ? null : crop ?? this.crop,
+    pdfPage: pdfPage,
+    createdAt: createdAt,
+  );
 }

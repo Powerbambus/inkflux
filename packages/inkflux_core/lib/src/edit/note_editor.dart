@@ -36,6 +36,8 @@ final class SavePlan {
     required this.layoutRevision,
     required this.structural,
     required this.pageIds,
+    this.addedAssets = const {},
+    this.removedAssets = const {},
   });
 
   /// The complete new file.
@@ -54,6 +56,10 @@ final class SavePlan {
 
   /// The pages that were written.
   final List<String> pageIds;
+
+  /// Asset files (by archive path) that this file added and dropped.
+  final Map<String, Uint8List> addedAssets;
+  final Set<String> removedAssets;
 }
 
 /// A note open for editing: the pages with their ink, the undo history, and
@@ -71,7 +77,10 @@ class NoteEditor {
     : _bytes = originalBytes,
       pages = _buildPages(document),
       _newerMajor = _isNewerMajor(document.formatVersion),
-      history = CommandHistory();
+      history = CommandHistory() {
+    _inArchive = document.assets.keys.toSet();
+    _everReferenced = _referencedAssets();
+  }
 
   /// The note as it was loaded. Its pages are not updated by edits; use
   /// [pages].
@@ -81,6 +90,18 @@ class NoteEditor {
 
   Uint8List _bytes;
   final bool _newerMajor;
+
+  /// Images added in this session by archive path (the file does not have
+  /// them until the next save).
+  final _addedBytes = <String, Uint8List>{};
+
+  /// The asset files the file has now.
+  late Set<String> _inArchive;
+
+  /// The assets that pages referenced when the file was opened or that this
+  /// session added; only these are removed from the file when nothing uses
+  /// them any more.
+  late final Set<String> _everReferenced;
   int _layoutRevision = 0;
   int _savedLayout = 0;
   final _changes = StreamController<EditChange>.broadcast(sync: true);
@@ -267,8 +288,9 @@ class NoteEditor {
     if (items.isEmpty) return const [];
     if (dx == 0 && dy == 0) return [for (final i in items) i.before];
     final group = _group;
-    if (group != null && group.isNotEmpty && group.last is MoveInk) {
-      final last = group.last as MoveInk;
+    final at = group?.lastIndexWhere((c) => c is MoveInk) ?? -1;
+    if (group != null && at >= 0) {
+      final last = group[at] as MoveInk;
       final byAfter = {for (final m in last.items) m.after: m};
       if (last.pageIndex == pageIndex &&
           last.items.length == items.length &&
@@ -283,7 +305,7 @@ class NoteEditor {
               after: m.after,
             ),
         ]);
-        group[group.length - 1] = merged;
+        group[at] = merged;
         // The area of the last step has to be drawn again as well.
         _emit([...MoveInk(pageIndex, items).apply(pages)]);
         return [for (final m in items) m.after];
@@ -293,6 +315,277 @@ class NoteEditor {
     _emit(command.apply(pages));
     _record(command);
     return [for (final m in items) m.after];
+  }
+
+  // --- assets --------------------------------------------------------------
+
+  Set<String> _referencedAssets() => {
+    for (final p in pages)
+      for (final l in p.layers)
+        for (final a in l.assets) a.assetPath,
+  };
+
+  /// The content of the asset file [path] (`assets/<hash>.<ext>`), from the
+  /// file or from an image added in this session; null if there is none.
+  Uint8List? assetBytes(String path) =>
+      _addedBytes[path] ?? document.assets[path];
+
+  /// The archive path an embedded file gets: `assets/<sha256>.<extension>`
+  /// (Section 9.2.1).
+  static String assetPathFor(Uint8List bytes, String extension) =>
+      'assets/${sha256Hex(bytes)}.$extension';
+
+  /// Places an image on [pageIndex], on its top layer, above the assets
+  /// already there (and below the text and ink of the layer, Section 9.4.1).
+  /// [bytes] is the file as it is embedded: PNG, JPEG or WebP, with the
+  /// orientation already applied to the pixels (Section 9.2.3). The placement
+  /// is [x], [y], [width], [height] in coord units. Returns the new asset.
+  AssetElement addImage(
+    int pageIndex, {
+    required Uint8List bytes,
+    required String extension,
+    required int pixelWidth,
+    required int pixelHeight,
+    required int x,
+    required int y,
+    required int width,
+    required int height,
+    DateTime? now,
+  }) {
+    _checkEditable(pageIndex);
+    if (!const {'png', 'jpg', 'webp'}.contains(extension)) {
+      throw ArgumentError.value(extension, 'extension', 'not an image format');
+    }
+    if (width < 1 || height < 1) {
+      throw ArgumentError('the placement needs a size');
+    }
+    final page = pages[pageIndex];
+    final asset = AssetElement(
+      id: page.nextAssetId(),
+      hash: sha256Hex(bytes),
+      extension: extension,
+      kind: AssetKind.image,
+      status: AssetUsable(pixelWidth: pixelWidth, pixelHeight: pixelHeight),
+      x: x,
+      y: y,
+      width: width,
+      height: height,
+      createdAt: (now ?? DateTime.now()).millisecondsSinceEpoch,
+    );
+    if (!_inArchive.contains(asset.assetPath)) {
+      _addedBytes[asset.assetPath] = bytes;
+    }
+    _everReferenced.add(asset.assetPath);
+    final command = AddAsset(pageIndex, page.topLayer, asset);
+    _emit(command.apply(pages));
+    _record(command);
+    return asset;
+  }
+
+  /// The assets of [pageIndex] that contain ([x], [y]), top-most first.
+  List<AssetElement> assetsAt(int pageIndex, double x, double y) {
+    final hits = <AssetElement>[];
+    for (final layer in pages[pageIndex].layers.reversed) {
+      for (final a in layer.assets.reversed) {
+        if (a.bounds.contains(x, y)) hits.add(a);
+      }
+    }
+    return hits;
+  }
+
+  /// The assets of [pageIndex] that a lasso around [polygon] holds: those
+  /// with the center and at least three of the four corners inside.
+  List<AssetElement> assetsInPolygon(
+    int pageIndex,
+    List<(double, double)> polygon,
+  ) {
+    if (polygon.length < 3) return const [];
+    final hits = <AssetElement>[];
+    for (final layer in pages[pageIndex].layers) {
+      for (final a in layer.assets) {
+        final b = a.bounds;
+        final corners = [
+          (b.left, b.top),
+          (b.right, b.top),
+          (b.right, b.bottom),
+          (b.left, b.bottom),
+        ].where((c) => polygonContains(polygon, c.$1, c.$2)).length;
+        final center = polygonContains(
+          polygon,
+          (b.left + b.right) / 2,
+          (b.top + b.bottom) / 2,
+        );
+        if (center && corners >= 3) hits.add(a);
+      }
+    }
+    return hits;
+  }
+
+  /// Replaces assets of [pageIndex] by changed copies, one pair each (old,
+  /// new), as one step. Returns the new elements in the order of [changes].
+  /// Within a group, changing the same assets again merges into the change
+  /// before it (a drag is one small command).
+  List<AssetElement> changeAssets(
+    int pageIndex,
+    List<(AssetElement, AssetElement)> changes, {
+    String label = 'Change image',
+  }) {
+    _checkEditable(pageIndex);
+    final items =
+        <
+          ({int layer, int position, AssetElement before, AssetElement after})
+        >[];
+    final newOf = Map<AssetElement, AssetElement>.identity();
+    for (final (old, changed) in changes) {
+      newOf[old] = changed;
+    }
+    for (final layer in pages[pageIndex].layers) {
+      for (var i = 0; i < layer.assets.length; i++) {
+        final a = layer.assets[i];
+        final changed = newOf[a];
+        if (changed != null) {
+          items.add((
+            layer: layer.number,
+            position: i,
+            before: a,
+            after: changed,
+          ));
+        }
+      }
+    }
+    if (items.isEmpty) return const [];
+    final result = [for (final (old, _) in changes) newOf[old]!];
+    final group = _group;
+    final at = group?.lastIndexWhere((c) => c is ChangeAssets) ?? -1;
+    if (group != null && at >= 0) {
+      final last = group[at] as ChangeAssets;
+      final byAfter = {for (final m in last.items) m.after: m};
+      if (last.pageIndex == pageIndex &&
+          last.items.length == items.length &&
+          items.every((m) => byAfter.containsKey(m.before))) {
+        group[at] = ChangeAssets(pageIndex, last.label, [
+          for (final m in items)
+            (
+              layer: m.layer,
+              position: m.position,
+              before: byAfter[m.before]!.before,
+              after: m.after,
+            ),
+        ]);
+        _emit(ChangeAssets(pageIndex, label, items).apply(pages));
+        return result;
+      }
+    }
+    final command = ChangeAssets(pageIndex, label, items);
+    _emit(command.apply(pages));
+    _record(command);
+    return result;
+  }
+
+  /// Moves [targets] by ([dx], [dy]) coord units; returns the moved copies.
+  List<AssetElement> moveAssets(
+    int pageIndex,
+    Iterable<AssetElement> targets,
+    int dx,
+    int dy,
+  ) {
+    final list = targets.toList();
+    if (dx == 0 && dy == 0) return list;
+    return changeAssets(pageIndex, [
+      for (final a in list) (a, a.copyWith(x: a.x + dx, y: a.y + dy)),
+    ], label: 'Move');
+  }
+
+  /// Removes [targets] from [pageIndex] as one step.
+  int removeAssets(int pageIndex, Iterable<AssetElement> targets) {
+    _checkEditable(pageIndex);
+    final wanted = Set<AssetElement>.identity()..addAll(targets);
+    final items = <({int layer, int position, AssetElement asset})>[];
+    for (final layer in pages[pageIndex].layers) {
+      for (var i = 0; i < layer.assets.length; i++) {
+        if (wanted.contains(layer.assets[i])) {
+          items.add((layer: layer.number, position: i, asset: layer.assets[i]));
+        }
+      }
+    }
+    if (items.isEmpty) return 0;
+    final command = RemoveAssets(pageIndex, items);
+    _emit(command.apply(pages));
+    _record(command);
+    return items.length;
+  }
+
+  /// Puts [asset] above or below the other assets of its layer. Returns false
+  /// if it is not on the page or is already there.
+  bool reorderAsset(
+    int pageIndex,
+    AssetElement asset, {
+    required bool toFront,
+  }) {
+    _checkEditable(pageIndex);
+    for (final layer in pages[pageIndex].layers) {
+      final i = layer.assets.indexWhere((a) => identical(a, asset));
+      if (i < 0) continue;
+      final to = toFront ? layer.assets.length - 1 : 0;
+      if (i == to) return false;
+      final command = ReorderAsset(pageIndex, layer.number, i, to);
+      _emit(command.apply(pages));
+      _record(command);
+      return true;
+    }
+    return false;
+  }
+
+  /// The `assets` array of [page]'s `meta.json`: the entries of the file are
+  /// kept as they were (also keys this code does not know) and only the
+  /// fields of changed assets are written.
+  List<Map<String, Object?>> _assetsJson(
+    EditablePage page,
+    Map<String, Object?>? meta,
+  ) {
+    final original = <String, Map<String, Object?>>{
+      for (final a in (meta?['assets'] as List<Object?>? ?? const []))
+        if (a is Map && a['id'] is String)
+          a['id'] as String: Map<String, Object?>.from(a),
+    };
+    return [
+      for (final layer in page.layers)
+        for (final a in layer.assets)
+          {
+            ...?original[a.id],
+            'id': a.id,
+            if (a.createdAt != null) 'created_at': a.createdAt,
+            'layer': layer.number,
+            'hash': a.hash,
+            'extension': a.extension,
+            'x': a.x,
+            'y': a.y,
+            'width': a.width,
+            'height': a.height,
+            if (a.crop case final c?)
+              'crop': {
+                'x': c.x,
+                'y': c.y,
+                'width': c.width,
+                'height': c.height,
+              },
+            if (a.pdfPage != null) 'pdf_page': a.pdfPage,
+          }..removeWhere(
+            (k, v) =>
+                k == 'crop' && a.crop == null ||
+                k == 'pdf_page' && a.pdfPage == null,
+          ),
+    ];
+  }
+
+  /// The `meta.json` of [page] with its assets as the editor has them, or
+  /// null if the file's own entry is already right.
+  Map<String, Object?>? _metaWithAssets(EditablePage page) {
+    final meta = _metaOf(page);
+    if (meta == null) return null;
+    final assets = _assetsJson(page, meta);
+    if (jsonEncode(assets) == jsonEncode(meta['assets'])) return null;
+    return {...meta, 'assets': assets};
   }
 
   // --- pages ---------------------------------------------------------------
@@ -451,36 +744,71 @@ class NoteEditor {
     final structural = _layoutRevision != _savedLayout;
     final ids = <String>[];
     final Uint8List bytes;
+    // Asset files: new ones go in; ones that nothing uses any more go out,
+    // but only if every page is known (an unreadable page may use them).
+    final used = _referencedAssets();
+    final canJudge = pages.every((p) => p.content != null);
+    final added = <String, Uint8List>{
+      for (final path in used)
+        if (!_inArchive.contains(path) && assetBytes(path) != null)
+          path: assetBytes(path)!,
+    };
+    final removed = <String>{
+      if (canJudge)
+        for (final path in _everReferenced)
+          if (_inArchive.contains(path) && !used.contains(path)) path,
+    };
     if (structural) {
       final sources = <PageSource>[];
       for (final p in pages) {
         final dirty = p.revision != p.savedRevision;
         if (p.sourceId == null) {
           sources.add(
-            PageSource.created(meta: p.newMeta!, strokes: encodePageStrokes(p)),
+            PageSource.created(
+              meta: {...p.newMeta!, 'assets': _assetsJson(p, p.newMeta)},
+              strokes: encodePageStrokes(p),
+            ),
           );
           ids.add(p.id);
         } else if (p.isEditable && dirty) {
           sources.add(
-            PageSource.existing(p.sourceId!, strokes: encodePageStrokes(p)),
+            PageSource.existing(
+              p.sourceId!,
+              strokes: encodePageStrokes(p),
+              meta: _metaWithAssets(p),
+            ),
           );
           ids.add(p.id);
         } else {
           sources.add(PageSource.existing(p.sourceId!));
         }
       }
-      bytes = restructureOnf(_bytes, modifiedAt: time, pages: sources);
+      bytes = restructureOnf(
+        _bytes,
+        modifiedAt: time,
+        pages: sources,
+        newAssets: added,
+        removeAssets: removed,
+      );
     } else {
       final replacements = <String, Uint8List>{};
       for (final p in pages) {
         if (p.revision == p.savedRevision) continue;
         replacements['pages/${p.sourceId}/strokes.bin'] = encodePageStrokes(p);
+        final meta = _metaWithAssets(p);
+        if (meta != null) {
+          replacements['pages/${p.sourceId}/meta.json'] = Uint8List.fromList(
+            utf8.encode(jsonEncode(meta)),
+          );
+        }
         ids.add(p.id);
       }
       bytes = patchOnf(
         _bytes,
         modifiedAt: time,
         replacements: replacements,
+        additions: added,
+        removals: removed,
         // SPEC-AMBIGUITY: the spec does not say what a writer does with the
         // thumbnail of a page it changed (SPEC-FINDINGS F30). It is removed.
         dropThumbnail: true,
@@ -493,6 +821,8 @@ class NoteEditor {
       layoutRevision: _layoutRevision,
       structural: structural,
       pageIds: ids,
+      addedAssets: added,
+      removedAssets: removed,
     );
   }
 
@@ -501,6 +831,8 @@ class NoteEditor {
   void markSaved(SavePlan plan) {
     _bytes = plan.bytes;
     _savedLayout = plan.layoutRevision;
+    _inArchive = {..._inArchive, ...plan.addedAssets.keys}
+      ..removeAll(plan.removedAssets);
     for (var i = 0; i < plan.pages.length; i++) {
       final p = plan.pages[i];
       p.savedRevision = plan.pageRevisions[p]!;

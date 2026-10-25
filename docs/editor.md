@@ -78,10 +78,34 @@ ink keeps its place in the drawing order. A bar at the top shows the count and
 has Delete (also the Delete key) and Clear. Undo and redo end the selection.
 Only ink can be selected; text and images are not editable yet.
 
+## Images
+
+The image button of the toolbar asks for a file (`FileExchange.pickImage`),
+makes it ready (`lib/editor/image_import.dart`) and places it on the page in
+view, selected, with the select tool active. PNG, JPEG and WebP are embedded as
+they are after a check of the header size (at most 100 million pixels, Section
+9.2.3); other formats the engine can decode, and JPEGs with an EXIF
+orientation, are stored as PNG (F37). The picture is scaled to at most 60% of
+the page and keeps its proportions.
+
+With the select tool a tap or a lasso selects images together with ink. A drag
+inside the selection moves everything selected. When exactly one image is
+selected it has eight handles: a corner scales it keeping the proportions, a
+side stretches one axis. The bar offers Crop (the handles then cut the picture
+and keep the scale of what stays visible, Section 9.4.5), Reset crop, Bring to
+front, Send to back and Delete. Every drag is one undo step
+(`NoteEditor.changeAssets` merges the steps of a group).
+
+On save the `assets` array of a changed page is written again from the layers
+(entries of the file keep their unknown keys), new asset files are added
+without compression, and asset files that nothing refers to any more are
+removed (F38). Images cannot be rotated (F39).
+
 ## Toolbar
 
-Four round, icon-only tool buttons: Pen (the brush chosen last: Ballpoint,
-Fountain or Pencil), Highlighter, Eraser, Select; the selected one is filled with the
+Round, icon-only tool buttons: Pen (the brush chosen last: Ballpoint,
+Fountain or Pencil), Highlighter, Eraser, Select, and Image (which adds a
+picture and is no tool); the selected one is filled with the
 accent. Tapping the selected button opens the settings: brush, colour, width,
 "Draw with finger". On wide screens the colours and three widths of the tool
 are in the bar itself. On a phone the bar floats at the bottom; its colour

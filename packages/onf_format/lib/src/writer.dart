@@ -99,6 +99,11 @@ Uint8List writeOnf(OnfDocument doc) {
 ///   in [original].
 /// - `manifest.json` is changed only in `modified_at`, which becomes
 ///   [modifiedAt]; all other keys are kept.
+/// - [additions] maps new entry names (asset files) to their content; a name
+///   that is already in [original] is left as it is (assets are named by
+///   their hash, so the content is the same). They are stored without
+///   compression (Section 4.5).
+/// - [removals] names entries to leave out.
 /// - [dropThumbnail] removes `thumbnail.png`: after an edit it would show the
 ///   old content, and the thumbnail is optional (Section 4.3).
 ///
@@ -110,6 +115,8 @@ Uint8List patchOnf(
   Uint8List original, {
   required DateTime modifiedAt,
   Map<String, Uint8List> replacements = const {},
+  Map<String, Uint8List> additions = const {},
+  Set<String> removals = const {},
   bool dropThumbnail = false,
 }) {
   // The format has millisecond precision (Section 6.1.2); a clock may give
@@ -136,6 +143,7 @@ Uint8List patchOnf(
       continue;
     }
     if (dropThumbnail && entry.name == 'thumbnail.png') continue;
+    if (removals.contains(entry.name)) continue;
     final List<int> content;
     if (entry.name == 'manifest.json') {
       content = _patchManifest(container.read(entry.name), modifiedAt);
@@ -150,7 +158,9 @@ Uint8List patchOnf(
         // JSON files (Section 11.5); a replaced strokes.bin follows that
         // whatever the old entry was. Everything else keeps its method.
         ..compression = replacements.containsKey(entry.name)
-            ? CompressionType.none
+            ? (entry.name.endsWith('/strokes.bin')
+                  ? CompressionType.none
+                  : CompressionType.deflate)
             : entry.name == 'manifest.json'
             ? CompressionType.deflate
             : entry.compression == CompressionType.none
@@ -161,6 +171,15 @@ Uint8List patchOnf(
                 replacements.containsKey(entry.name)
             ? time
             : entry.lastModTime,
+    );
+  }
+  final present = {for (final e in source) e.name};
+  for (final e in additions.entries) {
+    if (present.contains(e.key)) continue;
+    archive.add(
+      ArchiveFile.bytes(e.key, e.value)
+        ..compression = CompressionType.none
+        ..lastModTime = time,
     );
   }
   final bytes = Uint8List.fromList(

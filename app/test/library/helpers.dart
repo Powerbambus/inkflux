@@ -68,6 +68,15 @@ class FakeFileExchange implements FileExchange {
     return pick;
   }
 
+  PickedNote? nextImage;
+
+  @override
+  Future<PickedNote?> pickImage() async {
+    final pick = nextImage;
+    nextImage = null;
+    return pick;
+  }
+
   @override
   Future<ExportOutcome> saveCopy(String suggestedName, Uint8List bytes) async {
     if (saveError != null) throw saveError!;

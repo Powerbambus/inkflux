@@ -81,6 +81,45 @@ void main() {
     expect(after.keys.toSet(), before.keys.toSet());
   });
 
+  test('additions and removals change the asset files only', () {
+    final original = richFile();
+    final before = contents(original);
+    const gone = 'thumbnail.png';
+    expect(before.containsKey(gone), isTrue);
+    final file = Uint8List.fromList([1, 2, 3]);
+    final newName = 'assets/${'c' * 64}.png';
+    final patched = patchOnf(
+      original,
+      modifiedAt: at,
+      additions: {newName: file},
+      removals: {gone},
+    );
+    final after = contents(patched);
+    expect(after[newName], file);
+    expect(after.containsKey(gone), isFalse);
+    for (final name in before.keys) {
+      if (name == 'manifest.json' || name == gone) continue;
+      expect(after[name], before[name], reason: name);
+    }
+    final zip = ZipDecoder().decodeBytes(patched);
+    expect(zip.findFile(newName)!.compression, CompressionType.none);
+  });
+
+  test('a replaced meta.json is deflated and strokes.bin is not', () {
+    final original = richFile();
+    final meta = contents(original)['pages/p00001/meta.json']!;
+    final patched = patchOnf(
+      original,
+      modifiedAt: at,
+      replacements: {'pages/p00001/meta.json': meta},
+    );
+    final zip = ZipDecoder().decodeBytes(patched);
+    expect(
+      zip.findFile('pages/p00001/meta.json')!.compression,
+      CompressionType.deflate,
+    );
+  });
+
   test('the new content is read back as ink', () {
     final patched = patchOnf(
       richFile(),

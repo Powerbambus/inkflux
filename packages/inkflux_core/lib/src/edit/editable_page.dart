@@ -20,13 +20,21 @@ enum ReadOnlyReason {
   newerVersion,
 }
 
-/// One layer of an [EditablePage]. Assets and text objects are not edited;
-/// the ink can change.
+/// One layer of an [EditablePage]. Text objects are not edited; the ink and
+/// the assets can change.
 final class EditableLayer {
-  EditableLayer(this.number, this.assets, this.texts, List<Ink> ink)
-    : ink = List.of(ink);
+  EditableLayer(
+    this.number,
+    List<AssetElement> assets,
+    this.texts,
+    List<Ink> ink,
+  ) : assets = List.of(assets),
+      ink = List.of(ink);
 
   final int number;
+
+  /// In drawing order, first to last (below the text and ink of the layer).
+  /// Changed only by commands.
   final List<AssetElement> assets;
   final List<TextElement> texts;
 
@@ -117,6 +125,18 @@ final class EditablePage {
   Iterable<Ink> get allInk sync* {
     for (final l in layers) {
       yield* l.ink;
+    }
+  }
+
+  /// An asset placement id that no asset of this page uses (Section 9.3.2).
+  String nextAssetId() {
+    final used = {
+      for (final l in layers)
+        for (final a in l.assets) a.id,
+    };
+    for (var n = 1; ; n++) {
+      final id = 'a${n.toString().padLeft(5, '0')}';
+      if (!used.contains(id)) return id;
     }
   }
 

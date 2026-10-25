@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inkflux_core/inkflux_core.dart';
 
+import 'package:inkflux/editor/tool_state.dart';
+
 import 'editor_screen_test.dart';
 import 'pages_test.dart' show settleSave;
 
@@ -34,6 +36,21 @@ Future<int> firstX(Harness h) async {
 }
 
 void main() {
+  testWidgets('the toolbar keeps its shape with the select tool', (
+    tester,
+  ) async {
+    final h = await Harness.create('synthetic-minimal.onf');
+    await pumpEditor(tester, h);
+    final before = tester.getSize(find.byKey(const Key('tool-pen')));
+    final swatches = find.byKey(
+      Key('swatch-${penPalette[1].argb.toRadixString(16)}'),
+    );
+    final at = tester.getCenter(swatches);
+    await pickTool(tester, 'select');
+    expect(tester.getSize(find.byKey(const Key('tool-pen'))), before);
+    expect(tester.getCenter(swatches), at);
+  });
+
   testWidgets('a lasso selects ink and a drag inside moves it', (tester) async {
     final h = await Harness.create('synthetic-minimal.onf');
     await pumpEditor(tester, h);

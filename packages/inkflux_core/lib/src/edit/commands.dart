@@ -155,6 +155,144 @@ final class MoveInk extends EditCommand {
   }
 }
 
+/// Puts an asset on a layer, by default on top of the layer's other assets.
+final class AddAsset extends EditCommand {
+  const AddAsset(this.pageIndex, this.layerNumber, this.asset, {this.index});
+
+  final int pageIndex;
+  final int layerNumber;
+  final AssetElement asset;
+
+  /// The position in the layer's asset order; null for the end.
+  final int? index;
+
+  @override
+  String get label => 'Add image';
+
+  @override
+  List<EditChange> apply(List<EditablePage> pages) {
+    final list = pages[pageIndex].layer(layerNumber).assets;
+    list.insert(index ?? list.length, asset);
+    return [EditChange(pageIndex, asset.bounds)];
+  }
+
+  @override
+  List<EditChange> revert(List<EditablePage> pages) {
+    final list = pages[pageIndex].layer(layerNumber).assets;
+    list.removeWhere((a) => identical(a, asset));
+    return [EditChange(pageIndex, asset.bounds)];
+  }
+}
+
+/// Removes assets, remembering where they were.
+final class RemoveAssets extends EditCommand {
+  RemoveAssets(this.pageIndex, this.items);
+
+  final int pageIndex;
+  final List<({int layer, int position, AssetElement asset})> items;
+
+  @override
+  String get label => 'Delete image';
+
+  @override
+  List<EditChange> apply(List<EditablePage> pages) {
+    final sorted = [...items]
+      ..sort((a, b) {
+        final c = a.layer.compareTo(b.layer);
+        return c != 0 ? -c : b.position.compareTo(a.position);
+      });
+    final changes = <EditChange>[];
+    for (final item in sorted) {
+      pages[pageIndex].layer(item.layer).assets.removeAt(item.position);
+      changes.add(EditChange(pageIndex, item.asset.bounds));
+    }
+    return changes;
+  }
+
+  @override
+  List<EditChange> revert(List<EditablePage> pages) {
+    final sorted = [...items]
+      ..sort((a, b) {
+        final c = a.layer.compareTo(b.layer);
+        return c != 0 ? c : a.position.compareTo(b.position);
+      });
+    final changes = <EditChange>[];
+    for (final item in sorted) {
+      pages[pageIndex]
+          .layer(item.layer)
+          .assets
+          .insert(item.position, item.asset);
+      changes.add(EditChange(pageIndex, item.asset.bounds));
+    }
+    return changes;
+  }
+}
+
+/// Puts a changed copy (moved, resized, cropped) in place of each asset, at
+/// the same position in the drawing order.
+final class ChangeAssets extends EditCommand {
+  ChangeAssets(this.pageIndex, this.label, this.items);
+
+  final int pageIndex;
+
+  @override
+  final String label;
+  final List<
+    ({int layer, int position, AssetElement before, AssetElement after})
+  >
+  items;
+
+  @override
+  List<EditChange> apply(List<EditablePage> pages) {
+    final changes = <EditChange>[];
+    for (final item in items) {
+      pages[pageIndex].layer(item.layer).assets[item.position] = item.after;
+      changes
+        ..add(EditChange(pageIndex, item.before.bounds))
+        ..add(EditChange(pageIndex, item.after.bounds));
+    }
+    return changes;
+  }
+
+  @override
+  List<EditChange> revert(List<EditablePage> pages) {
+    final changes = <EditChange>[];
+    for (final item in items) {
+      pages[pageIndex].layer(item.layer).assets[item.position] = item.before;
+      changes
+        ..add(EditChange(pageIndex, item.before.bounds))
+        ..add(EditChange(pageIndex, item.after.bounds));
+    }
+    return changes;
+  }
+}
+
+/// Moves an asset within the order of its layer.
+final class ReorderAsset extends EditCommand {
+  const ReorderAsset(this.pageIndex, this.layerNumber, this.from, this.to);
+
+  final int pageIndex;
+  final int layerNumber;
+  final int from;
+  final int to;
+
+  @override
+  String get label => 'Reorder image';
+
+  List<EditChange> _move(List<EditablePage> pages, int a, int b) {
+    final list = pages[pageIndex].layer(layerNumber).assets;
+    final asset = list.removeAt(a);
+    list.insert(b, asset);
+    return [EditChange(pageIndex, asset.bounds)];
+  }
+
+  @override
+  List<EditChange> apply(List<EditablePage> pages) => _move(pages, from, to);
+
+  @override
+  List<EditChange> revert(List<EditablePage> pages) => _move(pages, to, from);
+}
+
 /// Several commands that count as one step of the history.
 final class CompositeCommand extends EditCommand {
   const CompositeCommand(this.label, this.commands);

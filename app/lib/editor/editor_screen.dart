@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:inkflux_core/inkflux_core.dart';
 import 'package:inkflux_storage/inkflux_storage.dart';
 
+import '../exchange/file_exchange.dart';
 import '../file_opening.dart';
 import '../l10n/app_localizations.dart';
 import '../render/font_resolver.dart';
@@ -19,6 +20,7 @@ import '../ui/errors.dart';
 import '../ui/ink_icon.dart';
 import '../viewer/notices_screen.dart';
 import 'editor_session.dart';
+import 'image_import.dart';
 import 'editor_toolbar.dart';
 import 'editor_viewport.dart';
 import 'page_thumbnails.dart';
@@ -65,7 +67,7 @@ class _EditorScreenState extends State<EditorScreen>
   final _tools = ToolState();
   ToolStatePersistence? _toolSaver;
   final _currentPage = ValueNotifier<int>(1);
-  final _selectionCount = ValueNotifier<int>(0);
+  final _selectionInfo = ValueNotifier<SelectionInfo>(const SelectionInfo());
   final _viewport = GlobalKey<EditorViewportState>();
   late final List<DocumentNotice> _notices = [...widget.document.notices];
   ImageStore? _images;
@@ -143,7 +145,7 @@ class _EditorScreenState extends State<EditorScreen>
     unawaited(_toolSaver?.dispose());
     _tools.dispose();
     _currentPage.dispose();
-    _selectionCount.dispose();
+    _selectionInfo.dispose();
     _editor.dispose();
     super.dispose();
   }
@@ -445,6 +447,7 @@ class _EditorScreenState extends State<EditorScreen>
     final buttons = ToolButtons(
       tools: _tools,
       onSettings: _openPenSettings,
+      onInsertImage: () => unawaited(_insertImage()),
       pill: !wide,
     );
     if (wide) {
@@ -537,45 +540,165 @@ class _EditorScreenState extends State<EditorScreen>
     );
   }
 
-  /// What can be done with the selected ink: delete it, or end the selection.
+  /// What can be done with the selection: crop, reorder and delete it, or
+  /// end the selection.
   Widget _selectionBar(AppLocalizations l10n) {
     final t = context.ink;
-    return ValueListenableBuilder<int>(
-      valueListenable: _selectionCount,
-      builder: (context, count, _) {
-        if (count == 0) return const SizedBox.shrink();
-        return Material(
-          key: const Key('selection-bar'),
-          color: t.surface,
-          elevation: 4,
-          shape: StadiumBorder(side: BorderSide(color: t.border)),
-          child: Padding(
-            padding: const EdgeInsets.only(left: 16, right: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  l10n.selectionCount(count),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+    return ValueListenableBuilder<SelectionInfo>(
+      valueListenable: _selectionInfo,
+      builder: (context, info, _) {
+        if (info.count == 0) return const SizedBox.shrink();
+        final viewport = _viewport.currentState;
+        Widget button(
+          String key,
+          String tooltip,
+          InkIconData icon,
+          VoidCallback? onTap, {
+          Color? color,
+          bool active = false,
+        }) => IconButton(
+          key: Key(key),
+          tooltip: tooltip,
+          isSelected: active,
+          onPressed: onTap,
+          icon: InkIcon(icon, color: color ?? (active ? t.accent : t.text)),
+        );
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width - 16,
+          ),
+          child: Material(
+            key: const Key('selection-bar'),
+            color: t.surface,
+            elevation: 4,
+            shape: StadiumBorder(side: BorderSide(color: t.border)),
+            clipBehavior: Clip.antiAlias,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 16, right: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      l10n.selectionCount(info.count),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    if (info.image) ...[
+                      button(
+                        'selection-crop',
+                        info.cropping ? l10n.imageCropDone : l10n.imageCrop,
+                        info.cropping ? InkIcons.check : InkIcons.crop,
+                        viewport?.toggleCrop,
+                        active: info.cropping,
+                      ),
+                      if (info.cropped)
+                        button(
+                          'selection-crop-reset',
+                          l10n.imageCropReset,
+                          InkIcons.resetCrop,
+                          viewport?.resetCrop,
+                        ),
+                      button(
+                        'selection-front',
+                        l10n.imageToFront,
+                        InkIcons.toFront,
+                        viewport?.bringToFront,
+                      ),
+                      button(
+                        'selection-back',
+                        l10n.imageToBack,
+                        InkIcons.toBack,
+                        viewport?.sendToBack,
+                      ),
+                    ],
+                    button(
+                      'selection-delete',
+                      l10n.selectionDelete,
+                      InkIcons.trash,
+                      viewport?.deleteSelection,
+                      color: t.danger,
+                    ),
+                    button(
+                      'selection-clear',
+                      l10n.selectionClear,
+                      InkIcons.close,
+                      viewport?.clearSelection,
+                      color: t.textSecondary,
+                    ),
+                  ],
                 ),
-                IconButton(
-                  key: const Key('selection-delete'),
-                  tooltip: l10n.selectionDelete,
-                  onPressed: () => _viewport.currentState?.deleteSelection(),
-                  icon: InkIcon(InkIcons.trash, color: t.danger),
-                ),
-                IconButton(
-                  key: const Key('selection-clear'),
-                  tooltip: l10n.selectionClear,
-                  onPressed: () => _viewport.currentState?.clearSelection(),
-                  icon: InkIcon(InkIcons.close, color: t.textSecondary),
-                ),
-              ],
+              ),
             ),
           ),
         );
       },
     );
+  }
+
+  /// Asks for an image and places it on the page in view, selected, so that
+  /// it can be moved, resized and cropped with the select tool.
+  Future<void> _insertImage() async {
+    final l10n = AppLocalizations.of(context);
+    final index = _currentIndex;
+    final page = _editor.pages[index];
+    if (!page.isEditable) return _tell(l10n.imageCannotBeAdded);
+    final exchange = ExchangeScope.maybeOf(context);
+    if (exchange == null) return;
+    final Uint8List data;
+    try {
+      final pick = await exchange.pickImage();
+      if (pick == null) return;
+      data = await pick.read();
+    } on Exception {
+      if (mounted) _tell(l10n.imageUnreadable);
+      return;
+    }
+    final result = await prepareImage(data);
+    if (!mounted) return;
+    switch (result) {
+      case ImageRejected(:final problem):
+        return _tell(switch (problem) {
+          ImageProblem.unsupported => l10n.imageNotSupported,
+          ImageProblem.tooLarge => l10n.imageTooLarge,
+          ImageProblem.unreadable => l10n.imageUnreadable,
+        });
+      case ImageReady():
+        // The page may have been removed while the dialog was open.
+        final at = _editor.pages.indexWhere((p) => identical(p, page));
+        if (at < 0) return;
+        final path = NoteEditor.assetPathFor(result.bytes, result.extension);
+        // Decoded before it is placed, so that it is never drawn as a
+        // placeholder.
+        if (!await _images!.addImage(path, result.bytes) || !mounted) {
+          if (mounted) _tell(l10n.imageNotSupported);
+          return;
+        }
+        final center =
+            _viewport.currentState?.viewCenterOnPage(at) ??
+            Offset(page.width / 2, page.height / 2);
+        final place = placeImage(
+          pixelWidth: result.width,
+          pixelHeight: result.height,
+          pageWidth: page.width,
+          pageHeight: page.height,
+          centerX: center.dx,
+          centerY: center.dy,
+        );
+        final asset = _editor.addImage(
+          at,
+          bytes: result.bytes,
+          extension: result.extension,
+          pixelWidth: result.width,
+          pixelHeight: result.height,
+          x: place.x,
+          y: place.y,
+          width: place.width,
+          height: place.height,
+        );
+        _tools.tool = EditorTool.select;
+        _viewport.currentState?.selectAsset(at, asset);
+    }
   }
 
   Widget _pageNavigator(AppLocalizations l10n) {
@@ -825,7 +948,7 @@ class _EditorScreenState extends State<EditorScreen>
                                 tools: _tools,
                                 unreadableTitle: l10n.unreadablePageTitle,
                                 unreadableDetail: l10n.unreadablePageDetail,
-                                selectionCount: _selectionCount,
+                                selectionInfo: _selectionInfo,
                                 onCurrentPage: (n) => _currentPage.value = n,
                                 onReadOnlyPage: _onReadOnlyPage,
                               ),

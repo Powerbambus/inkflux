@@ -73,8 +73,19 @@ class ToolState extends ChangeNotifier {
     if (value == _tool) return;
     _tool = value;
     if (value.isBrush) _lastBrush = value;
+    if (_colors.containsKey(value)) _styleTool = value;
     notifyListeners();
   }
+
+  EditorTool _styleTool = EditorTool.ballpoint;
+
+  /// The tool whose colour and width the toolbar shows: the selected one, or
+  /// for the eraser and the selection the last one that draws, so that the
+  /// toolbar keeps its shape.
+  EditorTool get styleTool => _styleTool;
+
+  /// Whether the selected tool has a colour and a width to change.
+  bool get styleActive => _colors.containsKey(_tool);
 
   EditorTool _lastBrush = EditorTool.ballpoint;
 
@@ -110,6 +121,7 @@ class ToolState extends ChangeNotifier {
     'version': 1,
     'tool': _tool.name,
     'last_brush': _lastBrush.name,
+    'style_tool': _styleTool.name,
     'finger_draws': _fingerDraws,
     'colors': {for (final e in _colors.entries) e.key.name: e.value.argb},
     'widths': {for (final e in _widths.entries) e.key.name: e.value},
@@ -164,6 +176,11 @@ class ToolState extends ChangeNotifier {
       _tool = tool;
       if (tool.isBrush) _lastBrush = tool;
     }
+    // The last tool that draws, for the colours the toolbar shows while the
+    // eraser or the selection is chosen.
+    final styled = named(json['style_tool']);
+    if (styled != null && _colors.containsKey(styled)) _styleTool = styled;
+    if (_colors.containsKey(_tool)) _styleTool = _tool;
     notifyListeners();
   }
 }

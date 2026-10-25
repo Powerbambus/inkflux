@@ -1249,6 +1249,46 @@
   "@selectionClear": {
     "description": "Button that ends the selection."
   },
+  "toolImage": "Image",
+  "@toolImage": {
+    "description": "Name of the button that adds an image to the page."
+  },
+  "imageNotSupported": "This file is not an image that can be added.",
+  "@imageNotSupported": {
+    "description": "Message when the chosen file cannot be decoded as an image."
+  },
+  "imageTooLarge": "This image is too large (more than 100 million pixels).",
+  "@imageTooLarge": {
+    "description": "Message when the chosen image exceeds the size limit of the format."
+  },
+  "imageUnreadable": "This image is damaged and cannot be added.",
+  "@imageUnreadable": {
+    "description": "Message when the chosen image file is damaged."
+  },
+  "imageCannotBeAdded": "Images cannot be added to this page.",
+  "@imageCannotBeAdded": {
+    "description": "Message when the page cannot be edited."
+  },
+  "imageCrop": "Crop",
+  "@imageCrop": {
+    "description": "Button that lets the user crop the selected image."
+  },
+  "imageCropDone": "Done cropping",
+  "@imageCropDone": {
+    "description": "Button that ends cropping."
+  },
+  "imageCropReset": "Reset crop",
+  "@imageCropReset": {
+    "description": "Button that shows the whole image again."
+  },
+  "imageToFront": "Bring to front",
+  "@imageToFront": {
+    "description": "Button that puts the selected image above the other images."
+  },
+  "imageToBack": "Send to back",
+  "@imageToBack": {
+    "description": "Button that puts the selected image below the other images."
+  },
   "pageCannotBeCopied": "This page cannot be copied.",
   "@pageCannotBeCopied": {
     "description": "Message for an unreadable page."

@@ -19,8 +19,8 @@ final class PageSource {
   /// A page of the original file, found by its directory name (`p00003`). All
   /// entries of its directory are copied, including ones this library does
   /// not know. The same page may be used more than once (a duplicate).
-  /// [strokes] replaces its `strokes.bin`.
-  const PageSource.existing(String this.id, {this.strokes}) : meta = null;
+  /// [strokes] replaces its `strokes.bin`, [meta] its `meta.json`.
+  const PageSource.existing(String this.id, {this.strokes, this.meta});
 
   /// A page that the original file does not have: its `meta.json` content and
   /// its `strokes.bin`.
@@ -57,6 +57,8 @@ Uint8List restructureOnf(
   Uint8List original, {
   required DateTime modifiedAt,
   required List<PageSource> pages,
+  Map<String, Uint8List> newAssets = const {},
+  Set<String> removeAssets = const {},
 }) {
   modifiedAt = DateTime.fromMillisecondsSinceEpoch(
     modifiedAt.millisecondsSinceEpoch,
@@ -116,13 +118,21 @@ Uint8List restructureOnf(
       final m = _pageEntry.firstMatch(entry.name);
       if (m == null || m.group(1) != page.id || !entry.isFile) continue;
       final rest = m.group(2)!;
-      final replaced = rest == 'strokes.bin' && page.strokes != null;
-      final content = replaced ? page.strokes! : container.read(entry.name);
+      final replaced =
+          (rest == 'strokes.bin' && page.strokes != null) ||
+          (rest == 'meta.json' && page.meta != null);
+      final content = !replaced
+          ? container.read(entry.name)
+          : rest == 'meta.json'
+          ? Uint8List.fromList(utf8.encode(jsonEncode(page.meta)))
+          : page.strokes!;
       if (rest == 'meta.json') usedByNew.add(content);
       out.add(
         ArchiveFile.bytes('$dir/$rest', content)
           ..compression = replaced
-              ? CompressionType.none
+              ? (rest == 'strokes.bin'
+                    ? CompressionType.none
+                    : CompressionType.deflate)
               : entry.compression == CompressionType.none
               ? CompressionType.none
               : CompressionType.deflate
@@ -163,6 +173,9 @@ Uint8List restructureOnf(
       continue;
     }
     if (canJudge && dropped.contains(name) && !keep.contains(name)) continue;
+    if (canJudge && removeAssets.contains(name) && !keep.contains(name)) {
+      continue;
+    }
     out.add(
       ArchiveFile.bytes(name, container.read(name))
         ..compression = entry.compression == CompressionType.none
@@ -172,6 +185,15 @@ Uint8List restructureOnf(
     );
   }
 
+  final present = {for (final e in source) e.name};
+  for (final e in newAssets.entries) {
+    if (present.contains(e.key)) continue;
+    out.add(
+      ArchiveFile.bytes(e.key, e.value)
+        ..compression = CompressionType.none
+        ..lastModTime = time,
+    );
+  }
   final bytes = Uint8List.fromList(
     ZipEncoder().encode(out, modified: modifiedAt),
   );

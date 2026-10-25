@@ -23,6 +23,20 @@ void main() {
     expect(b.widthOf(EditorTool.highlighter), 600);
   });
 
+  test('the eraser and the selection keep showing the last drawing tool', () {
+    final s = ToolState()..tool = EditorTool.highlighter;
+    expect(s.styleTool, EditorTool.highlighter);
+    expect(s.styleActive, isTrue);
+    s.tool = EditorTool.select;
+    expect(s.styleTool, EditorTool.highlighter);
+    expect(s.styleActive, isFalse);
+    s.tool = EditorTool.eraser;
+    expect(s.styleTool, EditorTool.highlighter);
+    final b = ToolState()..restore(s.toJson());
+    expect(b.tool, EditorTool.eraser);
+    expect(b.styleTool, EditorTool.highlighter);
+  });
+
   test('damaged settings keep the defaults and widths stay in range', () {
     final s = ToolState()
       ..restore({

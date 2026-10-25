@@ -90,6 +90,24 @@ abstract final class InkIcons {
     'M4 12v2a2 2 0 002 2h2',
     'M12 12l8 3.2-3.6 1.4-1.4 3.6z',
   ]);
+  static final image = InkIconData([
+    _rr(3.5, 5, 17, 14, 2),
+    'M3.5 16l5-5 4 4 3-3 5 5',
+    'M8 9.5a1 1 0 102 0 1 1 0 10-2 0',
+  ]);
+  static const crop = InkIconData([
+    'M7 3v12a2 2 0 002 2h12',
+    'M3 7h12a2 2 0 012 2v12',
+  ]);
+  static final toFront = InkIconData([
+    _rr(8, 8, 12, 12, 2),
+    'M4 15V6a2 2 0 012-2h9',
+  ]);
+  static final toBack = InkIconData([
+    _rr(4, 4, 12, 12, 2),
+    'M9 20h9a2 2 0 002-2V9',
+  ]);
+  static const resetCrop = InkIconData(['M4 12a8 8 0 108-8', 'M4 5v5h5']);
   static final brokenPage = InkIconData([
     _rr(5, 3.5, 14, 17, 2),
     'M9 9l6 6M15 9l-6 6',

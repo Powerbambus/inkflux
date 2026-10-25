@@ -9,6 +9,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inkflux/editor/editor_screen.dart';
 import 'package:inkflux/editor/tool_store.dart';
+import 'package:inkflux/exchange/file_exchange.dart';
 import 'package:inkflux/editor/editor_viewport.dart';
 import 'package:inkflux/l10n/app_localizations.dart';
 import 'package:inkflux/theme/app_theme.dart';
@@ -53,6 +54,7 @@ Future<void> pumpEditor(
   Size size = const Size(1000, 1400),
   bool confirmed = false,
   ToolStore? toolStore,
+  FileExchange? exchange,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -72,16 +74,19 @@ Future<void> pumpEditor(
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       theme: buildTheme(Brightness.light),
-      home: ToolStoreScope(
-        store: toolStore,
-        child: Navigator(
-          onGenerateRoute: (_) => MaterialPageRoute<void>(
-            builder: (_) => EditorScreen(
-              document: doc,
-              bytes: h.bytes,
-              storage: h.storage,
-              path: notePath,
-              token: h.token,
+      home: ExchangeScopeIf(
+        exchange: exchange,
+        child: ToolStoreScope(
+          store: toolStore,
+          child: Navigator(
+            onGenerateRoute: (_) => MaterialPageRoute<void>(
+              builder: (_) => EditorScreen(
+                document: doc,
+                bytes: h.bytes,
+                storage: h.storage,
+                path: notePath,
+                token: h.token,
+              ),
             ),
           ),
         ),
@@ -89,6 +94,19 @@ Future<void> pumpEditor(
     ),
   );
   await tester.pump();
+}
+
+/// The [ExchangeScope] if there is an exchange, else just [child].
+class ExchangeScopeIf extends StatelessWidget {
+  const ExchangeScopeIf({super.key, this.exchange, required this.child});
+
+  final FileExchange? exchange;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => exchange == null
+      ? child
+      : ExchangeScope(exchange: exchange!, child: child);
 }
 
 Offset onPage(WidgetTester tester, double dx, double dy) =>

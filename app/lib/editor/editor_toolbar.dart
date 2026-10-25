@@ -30,7 +30,7 @@ String nameOfBrush(AppLocalizations l10n, EditorTool tool) => switch (tool) {
 
 /// The tools of the toolbar: the pen (with the brush chosen last), the
 /// highlighter, the eraser and the selection.
-enum _Slot { pen, highlighter, eraser, select }
+enum _Slot { pen, highlighter, eraser, select, image }
 
 /// The tool buttons. Tapping the button of the tool that is already
 /// selected opens its settings.
@@ -39,11 +39,15 @@ class ToolButtons extends StatelessWidget {
     super.key,
     required this.tools,
     required this.onSettings,
+    this.onInsertImage,
     this.pill = false,
   });
 
   final ToolState tools;
   final Future<void> Function(EditorTool) onSettings;
+
+  /// The image button adds an image; it does not select a tool.
+  final VoidCallback? onInsertImage;
 
   /// The larger buttons of the floating toolbar.
   final bool pill;
@@ -55,6 +59,16 @@ class ToolButtons extends StatelessWidget {
       listenable: tools,
       builder: (context, _) {
         Widget slot(_Slot s) {
+          if (s == _Slot.image) {
+            return ToolButton(
+              key: const Key('tool-image'),
+              size: pill ? 44 : 40,
+              tooltip: l10n.toolImage,
+              icon: InkIcons.image,
+              selected: false,
+              onTap: onInsertImage ?? () {},
+            );
+          }
           final (tool, label, key) = switch (s) {
             _Slot.pen => (tools.lastBrush, l10n.toolPen, 'tool-pen'),
             _Slot.highlighter => (
@@ -64,6 +78,7 @@ class ToolButtons extends StatelessWidget {
             ),
             _Slot.eraser => (EditorTool.eraser, l10n.toolEraser, 'tool-eraser'),
             _Slot.select => (EditorTool.select, l10n.toolSelect, 'tool-select'),
+            _Slot.image => throw StateError('handled above'),
           };
           final selected = s == _Slot.pen
               ? tools.tool.isBrush
@@ -166,45 +181,70 @@ class ColorSwatches extends StatelessWidget {
     return ListenableBuilder(
       listenable: tools,
       builder: (context, _) {
-        final tool = tools.tool;
+        final tool = tools.styleTool;
         final current = tools.colorOf(tool);
         if (current == null) return const SizedBox.shrink();
         final palette = tool == EditorTool.highlighter
             ? highlighterPalette
             : penPalette;
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: spacing,
-          children: [
-            for (final c in palette)
-              Semantics(
-                button: true,
-                selected: c == current,
-                label: l10n.penColorLabel,
-                child: GestureDetector(
-                  key: Key('swatch-${c.argb.toRadixString(16)}'),
-                  onTap: () => tools.setColor(tool, c),
-                  child: Container(
-                    width: size,
-                    height: size,
-                    decoration: BoxDecoration(
-                      color: Color(c.withAlpha(255).argb),
-                      shape: BoxShape.circle,
-                      border: c == current
-                          ? Border.all(color: t.surface, width: 2)
-                          : null,
-                      boxShadow: c == current
-                          ? [BoxShadow(color: t.accent, spreadRadius: 2)]
-                          : null,
+        return _Dimmed(
+          active: tools.styleActive,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: spacing,
+            children: [
+              for (final c in palette)
+                Semantics(
+                  button: true,
+                  selected: c == current,
+                  label: l10n.penColorLabel,
+                  child: GestureDetector(
+                    key: Key('swatch-${c.argb.toRadixString(16)}'),
+                    onTap: () => tools.setColor(tool, c),
+                    child: Container(
+                      width: size,
+                      height: size,
+                      decoration: BoxDecoration(
+                        color: Color(c.withAlpha(255).argb),
+                        shape: BoxShape.circle,
+                        border: c == current
+                            ? Border.all(color: t.surface, width: 2)
+                            : null,
+                        boxShadow: c == current
+                            ? [BoxShadow(color: t.accent, spreadRadius: 2)]
+                            : null,
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         );
       },
     );
   }
+}
+
+/// Content that stays in place but is dimmed and ignores touches when the
+/// selected tool has nothing to change in it.
+class _Dimmed extends StatelessWidget {
+  const _Dimmed({required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    excluding: !active,
+    child: IgnorePointer(
+      ignoring: !active,
+      child: AnimatedOpacity(
+        opacity: active ? 1 : 0.35,
+        duration: const Duration(milliseconds: 120),
+        child: child,
+      ),
+    ),
+  );
 }
 
 /// Three widths of the selected tool, for the wide toolbar.
@@ -223,7 +263,7 @@ class WidthPresets extends StatelessWidget {
     return ListenableBuilder(
       listenable: tools,
       builder: (context, _) {
-        final tool = tools.tool;
+        final tool = tools.styleTool;
         final width = tools.widthOf(tool);
         if (width == null) return const SizedBox.shrink();
         final presets = presetsOf(tool);
@@ -233,35 +273,38 @@ class WidthPresets extends StatelessWidget {
             nearest = i;
           }
         }
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var i = 0; i < presets.length; i++)
-              InkWell(
-                key: Key('width-$i'),
-                customBorder: const CircleBorder(),
-                onTap: () => tools.setWidth(tool, presets[i]),
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: i == nearest
-                        ? t.accent.withValues(alpha: 0.12)
-                        : null,
-                    shape: BoxShape.circle,
-                  ),
+        return _Dimmed(
+          active: tools.styleActive,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < presets.length; i++)
+                InkWell(
+                  key: Key('width-$i'),
+                  customBorder: const CircleBorder(),
+                  onTap: () => tools.setWidth(tool, presets[i]),
                   child: Container(
-                    width: 5.0 + i * 4.5,
-                    height: 5.0 + i * 4.5,
+                    width: 36,
+                    height: 36,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
+                      color: i == nearest
+                          ? t.accent.withValues(alpha: 0.12)
+                          : null,
                       shape: BoxShape.circle,
-                      color: i == nearest ? t.accent : t.textSecondary,
+                    ),
+                    child: Container(
+                      width: 5.0 + i * 4.5,
+                      height: 5.0 + i * 4.5,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i == nearest ? t.accent : t.textSecondary,
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         );
       },
     );
@@ -283,28 +326,31 @@ class ColorButton extends StatelessWidget {
     return ListenableBuilder(
       listenable: tools,
       builder: (context, _) {
-        final color = tools.colorOf(tools.tool);
+        final color = tools.colorOf(tools.styleTool);
         if (color == null) return const SizedBox(width: 8);
-        return Tooltip(
-          message: l10n.penSettingsTitle,
-          child: InkWell(
-            key: const Key('color-button'),
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: Center(
-                child: Container(
-                  width: 26,
-                  height: 26,
-                  decoration: BoxDecoration(
-                    color: Color(color.withAlpha(255).argb),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: t.surface, width: 2),
-                    boxShadow: [
-                      BoxShadow(color: t.borderStrong, spreadRadius: 1.5),
-                    ],
+        return _Dimmed(
+          active: tools.styleActive,
+          child: Tooltip(
+            message: l10n.penSettingsTitle,
+            child: InkWell(
+              key: const Key('color-button'),
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: SizedBox(
+                width: 44,
+                height: 44,
+                child: Center(
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: Color(color.withAlpha(255).argb),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: t.surface, width: 2),
+                      boxShadow: [
+                        BoxShadow(color: t.borderStrong, spreadRadius: 1.5),
+                      ],
+                    ),
                   ),
                 ),
               ),

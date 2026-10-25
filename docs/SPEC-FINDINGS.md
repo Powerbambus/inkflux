@@ -397,6 +397,63 @@ new page.
 - Suggested fix: none needed; optionally mention that the choice is the
   application's.
 
+### F35. Which layer a new image goes to (Sections 3.4, 9.4.1)
+
+Same gap as F31: the spec has no active layer, and Section 9.4.1 draws the
+assets of a layer below its text and ink.
+
+- Chosen: a new image goes to the top layer of the page, at the end of that
+  layer's asset order. Ink on that layer, old and new, is drawn above it, so a
+  picture can be written on, but it cannot hide ink of its own layer.
+- Suggested fix: as for F31; optionally say that a writer may place an image
+  on a new layer above all others if it should cover existing ink.
+
+### F36. The id of an asset placement (Section 9.3.2)
+
+The spec requires an `id` that is unique on the page and gives no format.
+
+- Chosen: `a` and five digits (`a00001`), the smallest one not used on the page.
+- Suggested fix: none needed; the examples in the spec show this form.
+
+### F37. Orientation of pictures that are added (Section 9.2.3)
+
+A writer must apply EXIF orientation to the pixels and a reader must ignore
+it. The spec does not say how a writer finds out whether the platform decoder
+already applied the orientation.
+
+- Chosen: a JPEG with an EXIF orientation other than 1 is decoded with the
+  engine's decoder and stored again as PNG, so that the file holds the pixels
+  as the user saw them in the app. Whether the engine applies the orientation
+  is not checked; if it does not, a sideways photo stays sideways, as the
+  user saw it. Other formats are embedded as they are.
+- Suggested fix: none; perhaps a note that the pixels a writer stores are
+  those it shows.
+
+### F38. Assets that the user deleted (Sections 7.6, 9.2.3)
+
+Section 9.2.3 says readers ignore unreferenced files in `assets/`; nothing
+says what a writer does with them. Section 7.6.1 says erased ink must not stay
+in the file, and a deleted picture is the same kind of content.
+
+- Chosen: an asset file that pages referenced (when the file was opened or in
+  this session) and that no page refers to after a change is removed on save.
+  Files that were already unreferenced when the file was opened are left
+  alone. If a page could not be read, nothing is removed, because it may use
+  the file.
+- Suggested fix: say that a writer SHOULD remove assets that no placement
+  refers to after the user deleted the last one (see F33).
+
+### F39. Rotating a picture (Sections 9.3.2, 9.2.3)
+
+An asset reference has no rotation. A picture can only be turned by writing
+new pixels, which is a different asset with another hash.
+
+- Chosen: the editor does not rotate pictures. It moves, resizes (also
+  stretching one axis, Section 9.4.3), crops (Section 9.4.5) and changes the
+  order of pictures.
+- Suggested fix: none for 0.5.0; a `rotation` field would be needed for
+  non-destructive turning.
+
 ## Implementation notes (not spec findings)
 
 - ZIP64 reading is delegated to the `archive` package. Writing of ZIP64 (more
@@ -427,6 +484,9 @@ new page.
   the result is read back with the reader before it is written. A changed
   `strokes.bin` is always stored uncompressed and the manifest is deflated
   (Section 11.5), whatever the old entries used.
+- Pictures are added, moved, resized, cropped, reordered and deleted in the
+  editor (F35 to F39); the file's asset entries keep their unknown keys, and
+  a changed `meta.json` is deflated.
 - Erasing deletes whole strokes and shapes (Section 7.6). Erasing part of a
   stroke (Section 7.6.1, with cut ends) is not implemented.
 - New highlighter strokes use the colour alpha `0x66` recommended by Section

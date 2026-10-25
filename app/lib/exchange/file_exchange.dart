@@ -51,6 +51,10 @@ abstract class FileExchange {
   /// Asks the user for one file; null if cancelled.
   Future<PickedNote?> pickNote();
 
+  /// Asks the user for one image file; null if cancelled. The content is
+  /// checked after the pick, so a file of another kind may come back.
+  Future<PickedNote?> pickImage();
+
   /// Lets the user save a copy of [bytes] under [suggestedName].
   Future<ExportOutcome> saveCopy(String suggestedName, Uint8List bytes);
 
@@ -96,6 +100,22 @@ class PlatformFileExchange implements FileExchange {
             selector.XTypeGroup(label: 'ONF', extensions: ['onf']),
           ];
     final file = await selector.openFile(acceptedTypeGroups: groups);
+    if (file == null) return null;
+    return PickedNote(name: file.name, read: file.readAsBytes);
+  }
+
+  @override
+  Future<PickedNote?> pickImage() async {
+    final file = await selector.openFile(
+      acceptedTypeGroups: const [
+        selector.XTypeGroup(
+          label: 'Images',
+          extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'],
+          mimeTypes: ['image/*'],
+          uniformTypeIdentifiers: ['public.image'],
+        ),
+      ],
+    );
     if (file == null) return null;
     return PickedNote(name: file.name, read: file.readAsBytes);
   }
@@ -164,6 +184,10 @@ class ExchangeScope extends InheritedWidget {
 
   static FileExchange of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ExchangeScope>()!.exchange;
+
+  /// The exchange, or null where there is no [ExchangeScope].
+  static FileExchange? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ExchangeScope>()?.exchange;
 
   @override
   bool updateShouldNotify(ExchangeScope old) => exchange != old.exchange;
