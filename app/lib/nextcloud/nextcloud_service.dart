@@ -4,7 +4,6 @@
 import 'dart:io';
 
 import 'package:inkflux_storage/inkflux_storage.dart';
-import 'package:inkflux_storage/local.dart';
 import 'package:inkflux_sync/inkflux_sync.dart';
 import 'package:inkflux_sync/io.dart';
 import 'package:inkflux_webdav/inkflux_webdav.dart';
@@ -12,6 +11,8 @@ import 'package:inkflux_webdav/inkflux_webdav.dart';
 import '../settings/app_settings.dart';
 import '../settings/credential_store.dart';
 import '../settings/sync_interfaces.dart';
+
+import 'package:inkflux_webdav/worker.dart';
 
 /// Replaces the open library: the app closes it, runs [change], and opens the
 /// library of the (possibly changed) storage mode again.
@@ -91,6 +92,101 @@ class NextcloudService
   final SessionReplacer replaceSession;
 
   NextcloudSettings get _account => settings.value.nextcloud;
+
+  /// PDF files are downloaded when they are opened, not by the sync (the
+  /// notes always are). A PDF that was downloaded stays up to date.
+  static bool lazyDownload(StorageEntry remote) => remote.kind == EntryKind.pdf;
+
+  // --- the background isolate ------------------------------------------------
+
+  SyncClient? _client;
+  IsolateConnection? _connection;
+  Future<SyncClient>? _starting;
+
+  /// What the background isolate needs to know, as plain data. Throws
+  /// [StorageActionException] if the settings or the password are missing.
+  Future<Map<String, Object?>> workerConfig() async {
+    final a = _account;
+    final server = parseServerUrl(a.serverUrl);
+    final password = await credentials.readAppPassword();
+    if (server == null ||
+        a.username.trim().isEmpty ||
+        password == null ||
+        password.isEmpty ||
+        (a.scope == NextcloudScope.selected && selectedFolders.isEmpty)) {
+      throw const StorageActionException(ActionProblem.incomplete);
+    }
+    final StoragePath root;
+    try {
+      root = _remoteRoot;
+    } on InvalidPath {
+      throw const StorageActionException(ActionProblem.incomplete);
+    }
+    return {
+      'cachePath': cachePath,
+      'indexPath': indexPath,
+      'server': server.toString(),
+      'username': a.username.trim(),
+      'password': password,
+      'remoteRoot': root.value,
+      'folders': [for (final f in _syncFolders) f.value],
+    };
+  }
+
+  /// The connection to the sync isolate; started on first use, kept until
+  /// [stopSyncClient].
+  Future<SyncClient> syncClient() => _starting ??= _startClient();
+
+  Future<SyncClient> _startClient() async {
+    try {
+      final config = await workerConfig();
+      await Directory(cachePath).create(recursive: true);
+      final connection = await IsolateConnection.spawn(syncWorkerEntry, config);
+      final client = SyncClient(connection);
+      await client.start();
+      _connection = connection;
+      return _client = client;
+    } on Object {
+      _starting = null; // try again next time
+      rethrow;
+    }
+  }
+
+  /// Ends the sync isolate (when the library closes).
+  Future<void> stopSyncClient() async {
+    final starting = _starting;
+    _starting = null;
+    final client = _client;
+    final connection = _connection;
+    _client = null;
+    _connection = null;
+    if (starting != null && client == null) {
+      try {
+        await starting;
+      } on Object {
+        return;
+      }
+      return stopSyncClient();
+    }
+    client?.dispose();
+    await connection?.close();
+  }
+
+  /// The cache as the library shows it: [local] (the cache folder) plus the
+  /// PDF files that are on the server only. Opening such a file downloads it.
+  /// Starts the sync isolate.
+  ///
+  /// [onChanged] hears every change the user makes in the library, so that the
+  /// sync can send it soon. Throws [StorageActionException] if the settings are
+  /// not complete; the caller then shows [local] as it is.
+  Future<CloudCacheStorage> openCache(
+    NoteStorage local, {
+    void Function(StoragePath path)? onChanged,
+  }) async => CloudCacheStorage(
+    inner: local,
+    onChanged: onChanged,
+    files: await syncClient(),
+  );
 
   /// A short stable name for the account and what is kept of it: another
   /// server, user, scope or choice of folders is another cache.
@@ -233,35 +329,99 @@ class NextcloudService
 
   // --- sync -----------------------------------------------------------------
 
-  /// One sync run of the whole cache. Throws a [StorageException] (`Offline`
-  /// if the server cannot be reached) or [StorageActionException].
-  Future<SyncReport> syncOnce() async {
-    final remote = await openRemote();
-    await Directory(cachePath).create(recursive: true);
-    final local = LocalFolderStorage(cachePath);
+  /// One sync run of the whole cache, in the sync isolate. Throws a
+  /// [StorageException] (`Offline` if the server cannot be reached) or
+  /// [StorageActionException].
+  ///
+  /// With [full] no folder is skipped because its token is unchanged; see
+  /// [SyncEngine]. [localChanges] are the paths the user changed since the last
+  /// complete run (null: unknown, look at everything). [onProgress] hears how
+  /// many paths were looked at and how many files were changed so far.
+  Future<SyncReport> syncOnce({
+    bool full = false,
+    Set<StoragePath>? localChanges,
+    void Function(int visited, int changes)? onProgress,
+  }) async {
+    final client = await syncClient();
+    final sub = onProgress == null
+        ? null
+        : client.progress.listen((p) => onProgress(p.visited, p.changes));
     try {
-      return await syncStorages(local, remote);
+      final report = await client.sync(
+        full: full,
+        localChanges: localChanges,
+        policy: conflictPolicyFor(settings.value.sync.conflict),
+      );
+      if (full && report.isClean) await _markFullSync();
+      return report;
     } finally {
-      await local.close();
+      await sub?.cancel();
+    }
+  }
+
+  /// Syncs [local] with [remote] in this isolate, for the current scope: the
+  /// whole storage, or each chosen folder. A chosen folder keeps its place:
+  /// `Work/Notes` on the server is `Work/Notes` in the cache. The app itself
+  /// uses [syncOnce]; this is the same work without the isolate.
+  Future<SyncReport> syncStorages(
+    NoteStorage local,
+    NoteStorage remote, {
+    bool full = false,
+    Set<StoragePath>? localChanges,
+  }) async {
+    final host = SyncHost(
+      local: local,
+      openRemote: () async => _KeepOpen(remote),
+      indexStore: FileSyncIndexStore(indexPath),
+      folders: _syncFolders,
+      emit: (_) {},
+    );
+    try {
+      return await host.runSync(
+        full: full,
+        localChanges: localChanges,
+        policy: conflictPolicyFor(settings.value.sync.conflict),
+      );
+    } finally {
+      await host.dispose();
+    }
+  }
+
+  /// The tokens of the synced folders on the server right now: one small
+  /// request per folder (one in all, except for chosen folders). A sync run
+  /// reports the same tokens as `SyncReport.topTokens`; if they differ, something
+  /// changed on the server. Throws a [StorageException] if the server cannot be
+  /// reached.
+  Future<Map<StoragePath, VersionToken?>> currentRemoteTokens() async {
+    final client = _client;
+    if (client != null) return client.currentTokens();
+    final remote = await openRemote();
+    try {
+      return {
+        for (final folder in _syncFolders)
+          folder: (await remote.stat(folder))?.version,
+      };
+    } finally {
       await remote.close();
     }
   }
 
-  /// Syncs [local] with [remote] for the current scope: the whole storage, or
-  /// each chosen folder. A chosen folder keeps its place: `Work/Notes` on the
-  /// server is `Work/Notes` in the cache.
-  Future<SyncReport> syncStorages(NoteStorage local, NoteStorage remote) async {
-    final engine = SyncEngine(
-      local: local,
-      remote: remote,
-      indexStore: FileSyncIndexStore(indexPath),
-      policy: conflictPolicyFor(settings.value.sync.conflict),
-    );
-    final report = SyncReport();
-    for (final folder in _syncFolders) {
-      report.addAll(await engine.sync(folder: folder));
-    }
-    return report;
+  /// The file in which the changes the user made are kept between runs.
+  String get journalPath => '$indexPath.local';
+
+  /// Whether this cache has been synced before (it has an index).
+  bool get hasSynced => File(indexPath).existsSync();
+
+  File get _fullMarker => File('$indexPath.full');
+
+  /// When the last sync that looked at everything finished, or null.
+  DateTime? get lastFullSync {
+    final f = _fullMarker;
+    return f.existsSync() ? f.lastModifiedSync() : null;
+  }
+
+  Future<void> _markFullSync() async {
+    await _fullMarker.writeAsString(DateTime.now().toIso8601String());
   }
 
   // --- the services of the settings ----------------------------------------
@@ -320,11 +480,8 @@ class NextcloudService
       await remote.close();
     }
 
-    try {
-      await syncOnce(); // the library should not open empty
-    } on StorageException catch (e) {
-      throw _problemOf(e);
-    }
+    // The first sync runs in the background, after the library has opened: a
+    // big Nextcloud would keep the user waiting for minutes otherwise.
     await replaceSession(
       () => settings.update(
         (s) => s.copyWith(storageMode: StorageMode.nextcloud),
@@ -358,8 +515,18 @@ class NextcloudService
     await replaceSession(() async {
       final dir = Directory(cachePath);
       if (await dir.exists()) await dir.delete(recursive: true);
-      final index = File(indexPath);
-      if (await index.exists()) await index.delete();
+      for (final f in [File(indexPath), _fullMarker, File(journalPath)]) {
+        if (await f.exists()) await f.delete();
+      }
     });
   }
+}
+
+/// A storage that ignores `close`, for a run on a storage that belongs to the
+/// caller.
+class _KeepOpen extends LimitedStorage {
+  _KeepOpen(NoteStorage inner) : super(inner, 1 << 20);
+
+  @override
+  Future<void> close() async {}
 }

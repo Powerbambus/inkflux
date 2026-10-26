@@ -20,6 +20,52 @@ sealed class StorageException implements Exception {
   @override
   String toString() =>
       '$runtimeType: $message${path == null ? '' : ' ($path)'}';
+
+  /// The failure as plain data (strings and maps), to send it to another
+  /// isolate; [StorageException.fromWire] makes it an exception again.
+  Map<String, Object?> toWire() => {
+    'type': switch (this) {
+      NotFound() => 'notFound',
+      AlreadyExists() => 'alreadyExists',
+      StorageConflict() => 'conflict',
+      FolderNotEmpty() => 'folderNotEmpty',
+      NoSpace() => 'noSpace',
+      PermissionDenied() => 'permissionDenied',
+      Offline() => 'offline',
+      Unavailable() => 'unavailable',
+      InvalidPath() => 'invalidPath',
+    },
+    'message': message,
+    'path': path,
+    if (this case final StorageConflict c) ...{
+      'expected': c.expected.value,
+      'actual': c.actual?.value,
+    },
+  };
+
+  /// The failure that [toWire] described. An unknown type becomes
+  /// [Unavailable], so that nothing is mistaken for success.
+  static StorageException fromWire(Map<Object?, Object?> wire) {
+    final message = wire['message'] as String? ?? '';
+    final path = wire['path'] as String? ?? '';
+    return switch (wire['type']) {
+      'notFound' => NotFound(path, message),
+      'alreadyExists' => AlreadyExists(path, message),
+      'conflict' => StorageConflict(
+        path,
+        expected: VersionToken(wire['expected'] as String? ?? ''),
+        actual: wire['actual'] == null
+            ? null
+            : VersionToken(wire['actual']! as String),
+      ),
+      'folderNotEmpty' => FolderNotEmpty(path),
+      'noSpace' => NoSpace(message),
+      'permissionDenied' => PermissionDenied(path, message),
+      'offline' => Offline(message),
+      'invalidPath' => InvalidPath(path, message),
+      _ => Unavailable(message),
+    };
+  }
 }
 
 /// The path (or its parent folder) does not exist.

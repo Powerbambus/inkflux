@@ -10,6 +10,7 @@ import 'package:inkflux_webdav/inkflux_webdav.dart';
 import 'package:test/test.dart';
 
 import 'support/fake_webdav_server.dart';
+import 'support/subtree_tokens.dart';
 
 StoragePath p(String s) => StoragePath.parse(s);
 
@@ -39,6 +40,10 @@ void main() {
   tearDown(() async {
     await storage.close();
     await fake.stop();
+  });
+
+  test('folder tokens cover the whole subtree', () async {
+    await expectSubtreeTokens(storage);
   });
 
   group('failures', () {

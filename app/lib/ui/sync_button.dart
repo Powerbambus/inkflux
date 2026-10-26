@@ -23,30 +23,46 @@ class SyncButton extends StatelessWidget {
     builder: (context, _) {
       final l10n = AppLocalizations.of(context);
       final syncing = sync.status == SyncStatus.syncing;
-      return IconButton(
-        tooltip: syncing ? l10n.syncSyncing : l10n.syncNow,
-        color: color,
-        onPressed: syncing ? null : () => _run(context),
-        icon: syncing
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : Icon(switch (sync.status) {
-                SyncStatus.synced => Icons.cloud_done_outlined,
-                SyncStatus.offline => Icons.cloud_off_outlined,
-                SyncStatus.failed => Icons.sync_problem_outlined,
-                _ => Icons.cloud_sync_outlined,
-              }),
+      return GestureDetector(
+        // A long press looks at the whole server, not only at what changed.
+        onLongPress: syncing ? null : () => _run(context, full: true),
+        child: IconButton(
+          tooltip: syncing
+              ? (sync.changes > 0
+                    ? l10n.syncingCount(sync.changes)
+                    : l10n.syncSyncing)
+              : _idleTooltip(l10n),
+          color: color,
+          onPressed: syncing ? null : () => _run(context),
+          icon: syncing
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(switch (sync.status) {
+                  SyncStatus.synced => Icons.cloud_done_outlined,
+                  SyncStatus.offline => Icons.cloud_off_outlined,
+                  SyncStatus.failed => Icons.sync_problem_outlined,
+                  _ => Icons.cloud_sync_outlined,
+                }),
+        ),
       );
     },
   );
 
-  Future<void> _run(BuildContext context) async {
+  String _idleTooltip(AppLocalizations l10n) {
+    final stats = sync.lastStats;
+    if (stats == null) return l10n.syncNowHint;
+    final seconds = (stats.duration.inMilliseconds / 1000).toStringAsFixed(1);
+    return '${l10n.syncNowHint}\n'
+        '${l10n.syncLastStats(seconds, stats.remoteTotal)}';
+  }
+
+  Future<void> _run(BuildContext context, {bool full = false}) async {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context);
-    final report = await sync.syncNow();
+    final report = await sync.syncNow(full: full);
     final message = syncMessage(l10n, sync.status, report);
     messenger
       ..hideCurrentSnackBar()

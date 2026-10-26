@@ -43,6 +43,20 @@ enum EntryKind {
   }
 }
 
+/// Whether the bytes of a file are on this device. Only a storage that keeps a
+/// local copy of a server (the Nextcloud cache) says anything but [here].
+enum EntryAvailability {
+  /// The normal case: the file is here, nothing special to show.
+  here,
+
+  /// The file is on the server only. Reading it downloads it first, which
+  /// needs a connection.
+  cloudOnly,
+
+  /// The file is on the server and a copy is here: it opens offline.
+  cachedCopy,
+}
+
 /// A file or folder in a storage.
 final class StorageEntry {
   const StorageEntry({
@@ -51,6 +65,7 @@ final class StorageEntry {
     required this.size,
     required this.modified,
     required this.version,
+    this.availability = EntryAvailability.here,
   });
 
   final StoragePath path;
@@ -66,6 +81,17 @@ final class StorageEntry {
   /// changes when the folder's direct children change.
   final VersionToken version;
 
+  final EntryAvailability availability;
+
+  StorageEntry withAvailability(EntryAvailability value) => StorageEntry(
+    path: path,
+    kind: kind,
+    size: size,
+    modified: modified,
+    version: version,
+    availability: value,
+  );
+
   bool get isFolder => kind == EntryKind.folder;
 
   String get name => path.name;
@@ -77,10 +103,12 @@ final class StorageEntry {
       other.kind == kind &&
       other.size == size &&
       other.modified == modified &&
-      other.version == version;
+      other.version == version &&
+      other.availability == availability;
 
   @override
-  int get hashCode => Object.hash(path, kind, size, modified, version);
+  int get hashCode =>
+      Object.hash(path, kind, size, modified, version, availability);
 
   @override
   String toString() => 'StorageEntry($path, ${kind.name}, $size bytes)';
@@ -94,6 +122,7 @@ final class StorageCapabilities {
     required this.supportsWatch,
     required this.supportsVersionTokens,
     required this.supportsServerTrash,
+    this.folderTokensCoverSubtree = false,
   });
 
   /// The data lives on another machine: operations can fail with
@@ -109,4 +138,9 @@ final class StorageCapabilities {
 
   /// Deleted files can be restored on the server.
   final bool supportsServerTrash;
+
+  /// The token of a folder changes when anything *below* it changes, not only
+  /// its direct children (Nextcloud does this). Then an equal folder token
+  /// proves that the whole subtree is unchanged, and a sync can skip it.
+  final bool folderTokensCoverSubtree;
 }

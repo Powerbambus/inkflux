@@ -307,26 +307,47 @@ class LocalFolderStorage implements NoteStorage {
           throw InvalidPath(folder.value, 'is a file, not a folder');
         }
         final entries = <StorageEntry>[];
+        // The stats of a big folder are asked for in groups, not one after the
+        // other: every one is a round trip to the file system's thread, which
+        // adds up on a phone.
+        final found = <FileSystemEntity>[];
         await for (final e in dir.list(followLinks: false)) {
           final name = e.path.substring(
             e.path.lastIndexOf(Platform.pathSeparator) + 1,
           );
-          if (_isTemporaryName(name)) continue;
-          final child = folder.isRoot
-              ? StoragePath.parse(name)
-              : folder.join(name);
+          if (!_isTemporaryName(name)) found.add(e);
+        }
+        Future<StorageEntry?> entryOf(FileSystemEntity e) async {
+          final name = e.path.substring(
+            e.path.lastIndexOf(Platform.pathSeparator) + 1,
+          );
           try {
+            final child = folder.isRoot
+                ? StoragePath.parse(name)
+                : folder.join(name);
             if (e is Link) {
               final target = await File(e.path).resolveSymbolicLinks();
-              if (!_insideRoot(target)) continue;
+              if (!_insideRoot(target)) return null;
             }
-            final entry = _entryOf(child, await FileStat.stat(e.path));
-            if (entry != null) entries.add(entry);
+            return _entryOf(child, await FileStat.stat(e.path));
           } on FileSystemException {
             // Gone between listing and stat, or a dangling link: not listed.
+            return null;
           } on InvalidPath {
             // A name that is not a valid StoragePath (for example with a
             // backslash on Linux) cannot be addressed; it is not listed.
+            return null;
+          }
+        }
+
+        const group = 32;
+        for (var i = 0; i < found.length; i += group) {
+          final batch = found.sublist(
+            i,
+            i + group > found.length ? found.length : i + group,
+          );
+          for (final entry in await Future.wait(batch.map(entryOf))) {
+            if (entry != null) entries.add(entry);
           }
         }
         return entries;

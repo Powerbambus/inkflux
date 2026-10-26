@@ -2,8 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:flutter/foundation.dart';
+
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:inkflux_storage/inkflux_storage.dart';
+import 'package:inkflux_sync/inkflux_sync.dart' show CloudCacheStorage;
 
 import '../file_opening.dart';
 import '../l10n/app_localizations.dart';
@@ -12,7 +16,15 @@ import 'dialogs.dart';
 import 'errors.dart';
 import 'pdf_import.dart';
 
-enum EntryAction { rename, move, export, exportPdf, delete }
+enum EntryAction {
+  rename,
+  move,
+  export,
+  exportPdf,
+  download,
+  removeDownload,
+  delete,
+}
 
 /// Opens a note in the editor or viewer. A PDF file is made into a note.
 Future<void> openEntry(
@@ -25,7 +37,7 @@ Future<void> openEntry(
     final host = Navigator.of(context).context;
     final read = await runStorageOp(
       host,
-      () => library.storage.read(entry.path),
+      () => readWithProgress(host, library, entry),
       name: entry.name,
     );
     if (read == null || !host.mounted) return;
@@ -43,6 +55,11 @@ Future<void> openEntry(
     }
     return;
   }
+  // In a Nextcloud library: take a newer version from the server first, if
+  // there is one and the server answers quickly. Without a connection the
+  // note opens as it is.
+  await cloudCacheOf(library)?.files.refreshIfNewer(entry.path);
+  if (!context.mounted) return;
   final read = await runStorageOp(
     context,
     () => library.storage.read(entry.path),
@@ -56,6 +73,93 @@ Future<void> openEntry(
     path: entry.path,
     token: read.version,
   );
+}
+
+/// The cache of a Nextcloud library, if this library has one.
+CloudCacheStorage? cloudCacheOf(LibraryController library) =>
+    library.storage is CloudCacheStorage
+    ? library.storage as CloudCacheStorage
+    : null;
+
+/// Reads [entry]. A file that is on the server only is downloaded first, with
+/// a small dialog that says so; the dialog is gone when this returns or fails.
+Future<StorageRead> readWithProgress(
+  BuildContext context,
+  LibraryController library,
+  StorageEntry entry,
+) async {
+  if (entry.availability != EntryAvailability.cloudOnly) {
+    return library.storage.read(entry.path);
+  }
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final l10n = AppLocalizations.of(context);
+  unawaited(
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      useRootNavigator: true,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: Row(
+            children: [
+              const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              ),
+              const SizedBox(width: 16),
+              Flexible(child: Text(l10n.downloadingName(entry.name))),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  try {
+    return await library.storage.read(entry.path);
+  } finally {
+    navigator.pop();
+    unawaited(library.refresh());
+  }
+}
+
+/// "Download for offline use": fetches a file that is on the server only.
+Future<void> downloadEntry(
+  BuildContext context,
+  LibraryController library,
+  StorageEntry entry,
+) async {
+  await runStorageOp(
+    context,
+    () => readWithProgress(context, library, entry),
+    name: entry.name,
+  );
+}
+
+/// "Remove download": deletes the local copy and keeps the file on the server.
+Future<void> removeDownload(
+  BuildContext context,
+  LibraryController library,
+  StorageEntry entry,
+) async {
+  final cloud = cloudCacheOf(library);
+  if (cloud == null) return;
+  final messenger = ScaffoldMessenger.of(context);
+  final l10n = AppLocalizations.of(context);
+  try {
+    await cloud.files.evict(entry.path);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(l10n.downloadRemoved)));
+  } on StorageConflict {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(l10n.downloadKeptChanged)));
+  } on StorageException catch (e) {
+    if (context.mounted) await showStorageError(context, e, name: entry.name);
+  }
+  await library.refresh();
 }
 
 Future<void> renameEntry(

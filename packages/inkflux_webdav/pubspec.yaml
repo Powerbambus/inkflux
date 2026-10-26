@@ -9,10 +9,10 @@ environment:
 
 dependencies:
   inkflux_storage: ^0.1.0
+  inkflux_sync: ^0.1.0
   # PROPFIND answers (207 Multi-Status) are XML.
   xml: ^7.1.0
 
 dev_dependencies:
-  inkflux_sync: ^0.1.0
   lints: ^6.0.0
   test: ^1.25.0

@@ -143,10 +143,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(InputChip), findsNWidgets(2));
       await tester.tap(
-        find.descendant(
-          of: find.widgetWithText(InputChip, 'Uni'),
-          matching: find.byType(Icon),
-        ).last,
+        find
+            .descendant(
+              of: find.widgetWithText(InputChip, 'Uni'),
+              matching: find.byType(Icon),
+            )
+            .last,
       );
       await tester.pumpAndSettle();
       expect(settings.value.nextcloud.folders, ['Work']);

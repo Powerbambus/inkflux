@@ -53,6 +53,8 @@ class WebDavStorage implements NoteStorage {
          supportsWatch: false,
          supportsVersionTokens: true,
          supportsServerTrash: supportsServerTrash,
+         // Nextcloud propagates ETag changes up to the root of the user.
+         folderTokensCoverSubtree: true,
        );
 
   /// A storage for the files of a Nextcloud user. [server] is the address

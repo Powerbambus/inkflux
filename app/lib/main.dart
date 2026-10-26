@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app_root.dart';
+import 'diagnostics/jank_monitor.dart';
 import 'exchange/file_exchange.dart';
 import 'editor/tool_store.dart';
 import 'file_opening.dart';
@@ -16,6 +17,7 @@ import 'theme/app_theme.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  JankMonitor.start(); // debug and profile builds only
   final support = await getApplicationSupportDirectory();
   runApp(
     InkFluxApp(

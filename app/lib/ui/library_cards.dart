@@ -43,6 +43,10 @@ class EntryMenu extends StatelessWidget {
             exportEntry(context, library, entry);
           case EntryAction.exportPdf:
             exportEntryAsPdf(context, library, entry);
+          case EntryAction.download:
+            downloadEntry(context, library, entry);
+          case EntryAction.removeDownload:
+            removeDownload(context, library, entry);
           case EntryAction.delete:
             deleteEntry(context, library, entry);
         }
@@ -65,6 +69,16 @@ class EntryMenu extends StatelessWidget {
           PopupMenuItem(
             value: EntryAction.exportPdf,
             child: _item(Icons.picture_as_pdf_outlined, l10n.menuExportPdf),
+          ),
+        if (entry.availability == EntryAvailability.cloudOnly)
+          PopupMenuItem(
+            value: EntryAction.download,
+            child: _item(Icons.download_outlined, l10n.menuDownload),
+          ),
+        if (entry.availability == EntryAvailability.cachedCopy)
+          PopupMenuItem(
+            value: EntryAction.removeDownload,
+            child: _item(Icons.cloud_off_outlined, l10n.menuRemoveDownload),
           ),
         PopupMenuItem(
           value: EntryAction.delete,
@@ -99,7 +113,13 @@ class EntryMenu extends StatelessWidget {
     children: [
       Icon(icon, size: 20, color: color),
       const SizedBox(width: 12),
-      Text(label, style: TextStyle(color: color)),
+      Flexible(
+        child: Text(
+          label,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: color),
+        ),
+      ),
     ],
   );
 }
@@ -399,6 +419,8 @@ class NoteCard extends StatelessWidget {
               ),
             ),
           ),
+        if (entry.availability != EntryAvailability.here)
+          Positioned(top: 8, left: 8, child: _AvailabilityBadge(entry: entry)),
         Positioned(
           left: 8,
           bottom: 8,
@@ -538,6 +560,24 @@ Future<void> showEntrySheet(
                 exportEntryAsPdf(context, library, entry);
               },
             ),
+          if (entry.availability == EntryAvailability.cloudOnly)
+            ListTile(
+              leading: const Icon(Icons.download_outlined),
+              title: Text(l10n.menuDownload),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                downloadEntry(context, library, entry);
+              },
+            ),
+          if (entry.availability == EntryAvailability.cachedCopy)
+            ListTile(
+              leading: const Icon(Icons.cloud_off_outlined),
+              title: Text(l10n.menuRemoveDownload),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                removeDownload(context, library, entry);
+              },
+            ),
           ListTile(
             leading: Icon(Icons.delete_outline, color: t.danger),
             title: Text(l10n.menuDelete, style: TextStyle(color: t.danger)),
@@ -550,4 +590,36 @@ Future<void> showEntrySheet(
       ),
     ),
   );
+}
+
+/// Tells whether a file is on this device (a check) or on the server only (a
+/// cloud). Only the cache of a Nextcloud library has files of the second kind.
+class _AvailabilityBadge extends StatelessWidget {
+  const _AvailabilityBadge({required this.entry});
+
+  final StorageEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = context.ink;
+    final cached = entry.availability == EntryAvailability.cachedCopy;
+    return Tooltip(
+      message: cached ? l10n.availableOffline : l10n.notDownloaded,
+      child: Container(
+        width: 26,
+        height: 26,
+        decoration: BoxDecoration(
+          color: t.surface,
+          shape: BoxShape.circle,
+          border: Border.all(color: t.border),
+        ),
+        child: Icon(
+          cached ? Icons.offline_pin_outlined : Icons.cloud_outlined,
+          size: 17,
+          color: cached ? t.accent : t.muted,
+        ),
+      ),
+    );
+  }
 }

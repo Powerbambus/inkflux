@@ -1930,5 +1930,63 @@
   "actionFolderMissing": "A chosen folder no longer exists on the server.",
   "@actionFolderMissing": {
     "description": "Shown when a chosen folder is gone."
+  },
+  "syncNowHint": "Sync now (long press: check everything)",
+  "@syncNowHint": {
+    "description": "Tooltip of the sync button. A long press checks the whole server."
+  },
+  "syncingCount": "Syncing… {count} changes",
+  "@syncingCount": {
+    "description": "Tooltip of the sync button while a sync runs.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "availableOffline": "Available offline",
+  "@availableOffline": {
+    "description": "Tooltip of the icon on a file that is downloaded."
+  },
+  "notDownloaded": "Not downloaded yet",
+  "@notDownloaded": {
+    "description": "Tooltip of the icon on a file that is on the server only."
+  },
+  "menuDownload": "Download for offline use",
+  "@menuDownload": {
+    "description": "Menu entry of a file that is on the server only."
+  },
+  "menuRemoveDownload": "Remove download",
+  "@menuRemoveDownload": {
+    "description": "Menu entry of a downloaded file; the file stays on the server."
+  },
+  "downloadingName": "Downloading {name}…",
+  "@downloadingName": {
+    "description": "Shown while a file is downloaded.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadRemoved": "The download was removed. The file is still on the server.",
+  "@downloadRemoved": {
+    "description": "Confirmation after \"Remove download\"."
+  },
+  "downloadKeptChanged": "This copy was changed on this device and is not on the server yet, so it was kept.",
+  "@downloadKeptChanged": {
+    "description": "Shown when \"Remove download\" is refused."
+  },
+  "syncLastStats": "Last sync: {seconds} s, {requests} server requests",
+  "@syncLastStats": {
+    "description": "Second line of the sync button tooltip.",
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      },
+      "requests": {
+        "type": "int"
+      }
+    }
   }
 }

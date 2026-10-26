@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Lukas Heine (Heine Studios) and InkFlux contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import '../diagnostics/jank_monitor.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -185,6 +187,7 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    Trace.libraryRefreshes++;
     _invalidate();
     await _load();
   }
@@ -238,7 +241,10 @@ class LibraryController extends ChangeNotifier {
     _watch = storage
         .watch(StoragePath.root)
         .listen(
-          (_) => _scheduleRefresh(),
+          (_) {
+            Trace.libraryWatchEvents++;
+            _scheduleRefresh();
+          },
           onError: (Object e) {
             // A watcher that fails (for example the inotify limit) stops;
             // the library still works and refreshes by hand.

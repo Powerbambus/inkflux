@@ -158,10 +158,16 @@ class MemoryStorage implements NoteStorage {
   }
 
   void _folderChanged(StoragePath folder) {
-    final n = _lookup(folder);
-    if (n == null) return;
-    n.version = _nextToken();
-    n.modified = _clock().toUtc();
+    StoragePath? f = folder;
+    while (f != null) {
+      final n = _lookup(f);
+      if (n != null) {
+        n.version = _nextToken();
+        n.modified = _clock().toUtc();
+      }
+      // With subtree tokens the change is visible in every folder above.
+      f = capabilities.folderTokensCoverSubtree ? f.parent : null;
+    }
   }
 
   void _emit(StorageChange change) {
@@ -240,7 +246,10 @@ class MemoryStorage implements NoteStorage {
       token,
       _clock().toUtc(),
     );
-    if (!existed) _folderChanged(path.parent!);
+    // Subtree tokens also change when a file below is rewritten.
+    if (!existed || capabilities.folderTokensCoverSubtree) {
+      _folderChanged(path.parent!);
+    }
     _emit(
       StorageChange(
         kind: existed ? ChangeKind.modified : ChangeKind.created,

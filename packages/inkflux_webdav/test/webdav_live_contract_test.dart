@@ -23,6 +23,8 @@ import 'package:inkflux_storage/testing.dart';
 import 'package:inkflux_webdav/inkflux_webdav.dart';
 import 'package:test/test.dart';
 
+import 'support/subtree_tokens.dart';
+
 class _LiveHarness implements StorageHarness {
   _LiveHarness(this._parent, this._folder, this.storage, this._other);
 
@@ -77,6 +79,21 @@ void main() {
     appPassword: password,
     baseFolder: base,
   );
+
+  test('folder tokens cover the whole subtree on a real Nextcloud', () async {
+    final name = 'inkflux-test-${random.nextInt(1 << 32).toRadixString(36)}';
+    final folder = StoragePath.parse(name);
+    final parent = open(StoragePath.root);
+    final storage = open(folder);
+    await storage.ensureRoot();
+    try {
+      await expectSubtreeTokens(storage);
+    } finally {
+      await parent.deleteFolder(folder, recursive: true);
+      await storage.close();
+      await parent.close();
+    }
+  });
 
   runStorageContract('WebDavStorage on a real Nextcloud', () async {
     final name = 'inkflux-test-${random.nextInt(1 << 32).toRadixString(36)}';

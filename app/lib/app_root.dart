@@ -12,9 +12,13 @@ import 'exchange/file_exchange.dart';
 import 'file_opening.dart';
 import 'l10n/app_localizations.dart';
 import 'library/library_controller.dart';
+import 'nextcloud/local_change_journal.dart';
 import 'nextcloud/nextcloud_service.dart';
 import 'nextcloud/secure_credential_store.dart';
 import 'nextcloud/sync_controller.dart';
+
+import 'package:inkflux_sync/inkflux_sync.dart' show SyncHostError;
+
 import 'settings/app_settings.dart';
 import 'settings/credential_store.dart';
 import 'settings/folder_service.dart';
@@ -37,7 +41,7 @@ NoteStorage openLocalFolder(String path) {
 }
 
 class _Session {
-  _Session(this.storage, this.library, this.path, {this.sync});
+  _Session(this.storage, this.library, this.path, {this.sync, this.onClosed});
 
   final NoteStorage storage;
   final LibraryController library;
@@ -48,10 +52,14 @@ class _Session {
   /// The sync of a Nextcloud library; null for a local folder.
   final SyncController? sync;
 
+  /// Called last, for example to end the background isolate of the sync.
+  final Future<void> Function()? onClosed;
+
   Future<void> close() async {
     sync?.dispose();
     library.dispose();
     await storage.close();
+    await onClosed?.call();
   }
 }
 
@@ -214,9 +222,12 @@ class _AppRootState extends State<AppRoot> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Send changes when the app goes away, fetch others' when it returns.
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.resumed) {
-      unawaited(_session?.sync?.syncIfAutomatic());
+    final sync = _session?.sync;
+    sync?.setForeground(state == AppLifecycleState.resumed);
+    if (state == AppLifecycleState.paused) {
+      unawaited(sync?.syncIfAutomatic()); // send what was written
+    } else if (state == AppLifecycleState.resumed) {
+      unawaited(sync?.syncIfAutomatic(throttle: true));
     }
   }
 
@@ -227,18 +238,46 @@ class _AppRootState extends State<AppRoot> with WidgetsBindingObserver {
     try {
       // The cache folder is gone after "clear cache".
       if (withSync) await Directory(path).create(recursive: true);
-      final storage = widget.storageFactory(path);
+      final local = widget.storageFactory(path);
+      // In Nextcloud mode the library also shows the PDF files that are on
+      // the server only.
+      SyncController? sync;
+      NoteStorage storage = local;
+      if (withSync) {
+        try {
+          // Starts the background isolate that does the sync.
+          storage = await _nextcloud!.openCache(
+            local,
+            onChanged: (changed) => sync?.scheduleSoon(changed),
+          );
+        } on StorageActionException {
+          // Settings or password missing: the cache is shown as it is, and
+          // the sync says what is wrong.
+        } on SyncHostError {
+          // The isolate did not start: same.
+        }
+      }
       final library = LibraryController(
         storage: storage,
         settings: _settings!,
         now: widget.now,
       );
       await library.start();
-      final sync = withSync
-          ? (SyncController(service: _nextcloud!, settings: _settings!)
-              ..start())
+      sync = withSync
+          ? (SyncController(
+              service: _nextcloud!,
+              settings: _settings!,
+              journal: LocalChangeJournal(_nextcloud!.journalPath),
+              onFinished: () => unawaited(library.refresh()),
+            )..start())
           : null;
-      _session = _Session(storage, library, path, sync: sync);
+      _session = _Session(
+        storage,
+        library,
+        path,
+        sync: sync,
+        onClosed: withSync ? _nextcloud!.stopSyncClient : null,
+      );
       _unavailablePath = null;
     } on StorageException {
       _unavailablePath = path;

@@ -393,5 +393,15 @@
   "folderPickerUp": "Nach oben",
   "folderPickerDone": "Fertig",
   "applyAndSync": "Übernehmen und synchronisieren",
-  "actionFolderMissing": "Ein gewählter Ordner existiert auf dem Server nicht mehr."
+  "actionFolderMissing": "Ein gewählter Ordner existiert auf dem Server nicht mehr.",
+  "syncNowHint": "Jetzt synchronisieren (lang drücken: alles prüfen)",
+  "syncingCount": "Synchronisiere … {count} Änderungen",
+  "availableOffline": "Offline verfügbar",
+  "notDownloaded": "Noch nicht heruntergeladen",
+  "menuDownload": "Für Offline-Nutzung herunterladen",
+  "menuRemoveDownload": "Download entfernen",
+  "downloadingName": "{name} wird heruntergeladen …",
+  "downloadRemoved": "Der Download wurde entfernt. Die Datei liegt weiterhin auf dem Server.",
+  "downloadKeptChanged": "Diese Kopie wurde auf diesem Gerät geändert und ist noch nicht auf dem Server, deshalb wurde sie behalten.",
+  "syncLastStats": "Letzte Synchronisierung: {seconds} s, {requests} Serveranfragen"
 }

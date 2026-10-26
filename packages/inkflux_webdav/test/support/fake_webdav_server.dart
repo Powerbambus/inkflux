@@ -69,6 +69,14 @@ class FakeWebDavServer {
   // --- changes "by another client" ----------------------------------------
 
   void externalWrite(String path, List<int> bytes) {
+    // Another client creates the folders above a file, too.
+    final parts = path.split('/');
+    for (var i = 1; i < parts.length; i++) {
+      final folder = parts.sublist(0, i).join('/');
+      if (!_nodes.containsKey(folder)) {
+        _nodes[folder] = _Node.folder(_nextEtag(), _now());
+      }
+    }
     _putFile(path, Uint8List.fromList(bytes));
   }
 
