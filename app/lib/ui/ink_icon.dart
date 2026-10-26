@@ -38,6 +38,13 @@ abstract final class InkIcons {
     'M12 12m-1.5 0a1.5 1.5 0 103 0a1.5 1.5 0 10-3 0',
     'M19 12m-1.5 0a1.5 1.5 0 103 0a1.5 1.5 0 10-3 0',
   ], filled: true);
+  static const chevronUp = InkIconData(['M5 15l7-7 7 7']);
+  static const chevronDown = InkIconData(['M5 9l7 7 7-7']);
+  static const layers = InkIconData([
+    'M12 3l9 5-9 5-9-5 9-5z',
+    'M3 12l9 5 9-5',
+    'M3 16l9 5 9-5',
+  ]);
   static const plus = InkIconData(['M12 5v14M5 12h14']);
   static const check = InkIconData(['M5 12.5l4.5 4.5L19 7']);
   static const close = InkIconData(['M6 6l12 12M18 6L6 18']);

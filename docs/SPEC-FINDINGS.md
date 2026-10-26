@@ -575,3 +575,28 @@ drawn on opaque white and scaled to the placement.
   7.7.5; the other pens are opaque. Strokes are written with a timestamp per
   sample, no tilt, and `NO_PRESSURE` for the mouse and for pointers that
   report no pressure range.
+
+### F46. Choosing, adding and reordering layers (Sections 3.4, 5.6, 7.6)
+
+Section 5.6 says there is no layer table and that a layer exists exactly when
+an object refers to it. It does not say how an application offers layers to a
+user, so three things are left open: how the user chooses the layer new
+content goes to (F31, F35), how a new layer gets its number, and how layers
+change order.
+
+- Chosen: the editor has an active layer per page. It is view state, not in
+  the file. New ink, text and images go to it. Without a choice it is the top
+  layer. A new layer is only a number until something is put on it; an empty
+  layer is never written, so it is gone after saving and reopening.
+- Chosen: a new layer above (below) the active one gets the middle of the
+  free numbers up to its next neighbour (or to 65535, or to 0). If no number
+  is free between two layers, all layers are renumbered at evenly spaced
+  numbers; this is one undo step and keeps the order.
+- Chosen: moving a layer up or down swaps the numbers of the two layers, so
+  each keeps its content and the objects trade places in painter's order.
+- Not done: moving objects between layers, deleting a layer as such, and
+  hiding a layer (the spec has nothing to store a name or a visibility flag).
+- Suggested fix: add a note to Section 5.6 that a writer may renumber the
+  layers of a page, that only the order matters, and that an empty layer
+  cannot be stored.
+

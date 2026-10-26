@@ -552,3 +552,45 @@ final class MovePage extends EditCommand {
     return const [];
   }
 }
+
+/// Gives layers other numbers: moving a layer up or down, or making room
+/// between two layers. Only the numbers change; each layer keeps its content.
+final class RenumberLayers extends EditCommand {
+  const RenumberLayers(this.pageIndex, this.changes);
+
+  final int pageIndex;
+
+  /// The layers that change, as old number to new number. The new numbers
+  /// are those of the layers that do not change plus these; none is used
+  /// twice.
+  final Map<int, int> changes;
+
+  @override
+  String get label => 'Layers';
+
+  static const _everything = InkBounds(-1e9, -1e9, 1e9, 1e9);
+
+  void _set(EditablePage page, Map<int, int> map) {
+    for (final l in page.layers) {
+      final to = map[l.number];
+      if (to != null) l.number = to;
+    }
+    final active = page.activeLayer;
+    if (active != null && map.containsKey(active)) {
+      page.activeLayer = map[active];
+    }
+    page.layers.sort((a, b) => a.number.compareTo(b.number));
+  }
+
+  @override
+  List<EditChange> apply(List<EditablePage> pages) {
+    _set(pages[pageIndex], changes);
+    return [EditChange(pageIndex, _everything)];
+  }
+
+  @override
+  List<EditChange> revert(List<EditablePage> pages) {
+    _set(pages[pageIndex], {for (final e in changes.entries) e.value: e.key});
+    return [EditChange(pageIndex, _everything)];
+  }
+}

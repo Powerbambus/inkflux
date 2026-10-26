@@ -403,5 +403,16 @@
   "downloadingName": "{name} wird heruntergeladen …",
   "downloadRemoved": "Der Download wurde entfernt. Die Datei liegt weiterhin auf dem Server.",
   "downloadKeptChanged": "Diese Kopie wurde auf diesem Gerät geändert und ist noch nicht auf dem Server, deshalb wurde sie behalten.",
-  "syncLastStats": "Letzte Synchronisierung: {seconds} s, {requests} Serveranfragen"
+  "syncLastStats": "Letzte Synchronisierung: {seconds} s, {requests} Serveranfragen",
+  "layersTitle": "Ebenen",
+  "layerNumberLabel": "Ebene {number}",
+  "layerContents": "{ink} Tinte · {texts} Text · {assets} Bilder",
+  "layerEmpty": "Leer. Sie wird gespeichert, sobald etwas darauf liegt.",
+  "layerActive": "Aktiv",
+  "layerAddAbove": "Neue Ebene darüber",
+  "layerAddBelow": "Neue Ebene darunter",
+  "layerMoveUp": "Ebene nach oben",
+  "layerMoveDown": "Ebene nach unten",
+  "layersHint": "Neue Tinte, Texte und Bilder kommen auf die aktive Ebene. Höhere Ebenen liegen über niedrigeren.",
+  "layersReadOnly": "Diese Seite kann nicht geändert werden."
 }

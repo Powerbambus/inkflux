@@ -5,6 +5,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:onf_format/onf_format.dart';
@@ -108,9 +109,14 @@ class NoteEditor {
   int _savedLayout = 0;
   final _changes = StreamController<EditChange>.broadcast(sync: true);
   final _structure = StreamController<void>.broadcast(sync: true);
+  final _layerView = StreamController<int>.broadcast(sync: true);
 
   /// Called after every edit, undo and redo, once per changed area.
   Stream<EditChange> get changes => _changes.stream;
+
+  /// Called with the page index when the active layer or the layers of a page
+  /// changed (not a change to the file by itself).
+  Stream<int> get layerView => _layerView.stream;
 
   /// Called when pages were added, removed or moved (also by undo and redo).
   Stream<void> get structure => _structure.stream;
@@ -206,10 +212,91 @@ class NoteEditor {
     }
   }
 
-  /// Adds [ink] on top of [pageIndex] and records it for undo.
+  /// The layer of [pageIndex] that new content goes to.
+  int activeLayer(int pageIndex) => pages[pageIndex].activeLayerNumber;
+
+  /// Makes [layer] the layer new ink, text and images of [pageIndex] go to.
+  /// The layer need not exist yet.
+  void setActiveLayer(int pageIndex, int layer) {
+    if (layer < minLayer || layer > maxLayer) {
+      throw RangeError.range(layer, minLayer, maxLayer, 'layer');
+    }
+    final page = pages[pageIndex];
+    if (page.activeLayerNumber == layer) return;
+    page.activeLayer = layer;
+    _layerView.add(pageIndex);
+  }
+
+  /// Makes a new, empty layer directly above (or below) the active layer of
+  /// [pageIndex] and makes it the active one. The layer exists in the page
+  /// (and the file) once something is on it (Section 5.6); until then it is
+  /// only the active layer number. If there is no free number
+  /// between the neighbours, the layers are renumbered (one undo step).
+  int addLayer(int pageIndex, {required bool above}) {
+    _checkEditable(pageIndex);
+    final page = pages[pageIndex];
+    int? free() {
+      // Read again after a renumbering: the active layer has a new number.
+      final active = page.activeLayerNumber;
+      final numbers = [for (final l in page.layers) l.number];
+      if (above) {
+        final next = numbers.where((n) => n > active).fold(maxLayer + 1, min);
+        return next - active >= 2 ? active + (next - active) ~/ 2 : null;
+      }
+      final prev = numbers.where((n) => n < active).fold(0, max);
+      return active - prev >= 2 ? prev + (active - prev) ~/ 2 : null;
+    }
+
+    var number = free();
+    if (number == null) {
+      _renumberEvenly(pageIndex);
+      number = free()!;
+    }
+    page.activeLayer = number;
+    _layerView.add(pageIndex);
+    return number;
+  }
+
+  /// Swaps the layer [layer] of [pageIndex] with its neighbour above (or
+  /// below), so that its content is drawn above (or below) the neighbour's.
+  /// Returns false if there is no such neighbour.
+  bool moveLayer(int pageIndex, int layer, {required bool up}) {
+    _checkEditable(pageIndex);
+    final layers = pages[pageIndex].layers;
+    final i = layers.indexWhere((l) => l.number == layer);
+    final j = up ? i + 1 : i - 1;
+    if (i < 0 || j < 0 || j >= layers.length) return false;
+    final a = layers[i].number;
+    final b = layers[j].number;
+    final command = RenumberLayers(pageIndex, {a: b, b: a});
+    _emit(command.apply(pages));
+    _record(command);
+    _layerView.add(pageIndex);
+    return true;
+  }
+
+  /// Spreads the layers of [pageIndex] over the number range so that there
+  /// is room between any two of them.
+  void _renumberEvenly(int pageIndex) {
+    final layers = pages[pageIndex].layers;
+    final step = min(1024, (maxLayer ~/ (layers.length + 1)));
+    final changes = <int, int>{
+      for (var i = 0; i < layers.length; i++)
+        if (layers[i].number != (i + 1) * step)
+          layers[i].number: (i + 1) * step,
+    };
+    if (changes.isEmpty) return;
+    // Applied from the top (or bottom) so that no number is used twice while
+    // the numbers move: the command sets them all at once from a snapshot.
+    final command = RenumberLayers(pageIndex, changes);
+    _emit(command.apply(pages));
+    _record(command);
+  }
+
+  /// Adds [ink] to the active layer of [pageIndex] and records it for undo.
   void addInk(int pageIndex, Ink ink) {
     _checkEditable(pageIndex);
-    final command = AddInk(pageIndex, pages[pageIndex].topLayer, ink);
+    final command = AddInk(pageIndex, pages[pageIndex].activeLayerNumber, ink);
     _emit(command.apply(pages));
     _record(command);
   }
@@ -512,7 +599,7 @@ class NoteEditor {
       _addedBytes[asset.assetPath] = bytes;
     }
     _everReferenced.add(asset.assetPath);
-    final command = AddAsset(pageIndex, page.topLayer, asset);
+    final command = AddAsset(pageIndex, page.activeLayerNumber, asset);
     _emit(command.apply(pages));
     _record(command);
     return asset;
@@ -832,7 +919,7 @@ class NoteEditor {
       italic: italic,
       createdAt: (now ?? DateTime.now()).millisecondsSinceEpoch,
     );
-    final command = AddText(pageIndex, page.topLayer, text);
+    final command = AddText(pageIndex, page.activeLayerNumber, text);
     _emit(command.apply(pages));
     _record(command);
     return text;
@@ -1356,5 +1443,6 @@ class NoteEditor {
   void dispose() {
     unawaited(_changes.close());
     unawaited(_structure.close());
+    unawaited(_layerView.close());
   }
 }

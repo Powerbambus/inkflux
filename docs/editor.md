@@ -66,6 +66,19 @@ Rules from the input spike (`input-spike.md`):
 - Page pictures are made on demand, one per frame, and again 0.6 s after the
   ink of a page stopped changing.
 
+## Layers
+
+A page has layers as in spec Sections 3.4 and 5.6: numbers 1 to 65535, drawn
+bottom to top, and a layer exists only while something is on it. The editor
+has an *active layer* per page (not saved, not undoable); new ink, text and
+images go to it, by default the top layer. The layers button (in the More menu
+on a phone) opens a sheet that lists the layers top first with what each
+holds. A tap makes a layer active, the arrows swap it with its neighbour (one
+undo step; the numbers of the two layers are exchanged), and two buttons add a
+new layer above or below the active one. If no number is free between two
+layers they are renumbered at even spacing. Erasing and selecting work on all
+layers. See SPEC-FINDINGS F46.
+
 ## Page overview
 
 The page strip opens pages; a long press (or a right click) on a page opens a

@@ -6,6 +6,10 @@ library;
 import '../elements.dart';
 import '../page.dart';
 
+/// The range of layer numbers (spec Section 5.6).
+const minLayer = 1;
+const maxLayer = 65535;
+
 /// Why a page cannot be edited.
 enum ReadOnlyReason {
   /// The page could not be read at all.
@@ -32,7 +36,8 @@ final class EditableLayer {
       texts = List.of(texts),
       ink = List.of(ink);
 
-  final int number;
+  /// 1 to 65535. Changes only by renumbering (`RenumberLayers`).
+  int number;
 
   /// In drawing order, first to last (below the text and ink of the layer).
   /// Changed only by commands.
@@ -108,10 +113,29 @@ final class EditablePage {
   int get width => content?.width ?? 0;
   int get height => content?.height ?? 0;
 
-  // SPEC-AMBIGUITY: the spec has no active layer (SPEC-FINDINGS F31).
-  /// The layer that new ink goes to: the highest one, so that it is drawn on
-  /// top of everything (also above text). A page without layers gets layer 1.
+  /// The layer the user works on, or null for the top layer. View state: it
+  /// is not stored in the file and not part of the undo history.
+  int? activeLayer;
+
+  /// The highest layer, so that what goes on it is drawn on top of
+  /// everything. A page without layers gets layer 1.
   int get topLayer => layers.isEmpty ? 1 : layers.last.number;
+
+  // SPEC-AMBIGUITY: the spec has no active layer (SPEC-FINDINGS F31, F37).
+  /// The layers to show the user, in ascending order: those with content, and
+  /// the active layer even if it is still empty.
+  List<int> get layerNumbers {
+    final numbers = {
+      for (final l in layers) l.number,
+      activeLayerNumber,
+    }.toList()..sort();
+    return numbers;
+  }
+
+  /// The layer that new ink, text and images go to: the one the user chose,
+  /// else the top layer. A chosen layer need not exist yet; it exists in the
+  /// file once something is on it (Section 5.6).
+  int get activeLayerNumber => activeLayer ?? topLayer;
 
   /// The layer [number], created (in order) if the page has no such layer.
   EditableLayer layer(int number) {

@@ -33,6 +33,7 @@ import 'editor_toolbar.dart';
 import 'selection_style.dart';
 import 'editor_viewport.dart';
 import 'page_thumbnails.dart';
+import 'layers_sheet.dart';
 import 'page_views.dart';
 import 'tile_cache.dart';
 import 'text_edit.dart';
@@ -411,6 +412,9 @@ class _EditorScreenState extends State<EditorScreen>
       );
     });
   }
+
+  void _openLayers() =>
+      unawaited(showLayersSheet(context, _editor, _currentIndex));
 
   void _addPage() {
     final l10n = AppLocalizations.of(context);
@@ -1361,6 +1365,14 @@ class _EditorScreenState extends State<EditorScreen>
                           icon: InkIcon(InkIcons.fullscreen, color: t.text),
                           onPressed: () => _setFullscreen(true),
                         ),
+                      // On a phone the menu has it: the bar is full.
+                      if (wide)
+                        IconButton(
+                          key: const Key('layers-button'),
+                          tooltip: l10n.layersTitle,
+                          icon: InkIcon(InkIcons.layers, color: t.text),
+                          onPressed: _openLayers,
+                        ),
                       IconButton(
                         key: const Key('pages-button'),
                         tooltip: l10n.pagesTitle,
@@ -1393,6 +1405,8 @@ class _EditorScreenState extends State<EditorScreen>
                               unawaited(_exportPdf());
                             case 'fullscreen':
                               _setFullscreen(true);
+                            case 'layers':
+                              _openLayers();
                             case 'delete':
                               unawaited(_deletePage());
                             case 'all':
@@ -1420,6 +1434,11 @@ class _EditorScreenState extends State<EditorScreen>
                               InkIcons.fullscreen,
                               l10n.menuFullscreen,
                             ),
+                          ),
+                          PopupMenuItem(
+                            key: const Key('menu-layers'),
+                            value: 'layers',
+                            child: _MenuRow(InkIcons.layers, l10n.layersTitle),
                           ),
                           PopupMenuItem(
                             key: const Key('menu-insert-pdf'),

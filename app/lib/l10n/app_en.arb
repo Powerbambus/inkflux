@@ -1988,5 +1988,65 @@
         "type": "int"
       }
     }
+  },
+  "layersTitle": "Layers",
+  "@layersTitle": {
+    "description": "Title of the layers sheet and tooltip of the layers button."
+  },
+  "layerNumberLabel": "Layer {number}",
+  "@layerNumberLabel": {
+    "description": "Name of a layer by its number.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "layerContents": "{ink} ink · {texts} text · {assets} images",
+  "@layerContents": {
+    "description": "What a layer holds.",
+    "placeholders": {
+      "ink": {
+        "type": "int"
+      },
+      "texts": {
+        "type": "int"
+      },
+      "assets": {
+        "type": "int"
+      }
+    }
+  },
+  "layerEmpty": "Empty. It is saved once something is on it.",
+  "@layerEmpty": {
+    "description": "Subtitle of a layer with no content."
+  },
+  "layerActive": "Active",
+  "@layerActive": {
+    "description": "Marks the layer new content goes to."
+  },
+  "layerAddAbove": "New layer above",
+  "@layerAddAbove": {
+    "description": "Button: adds a layer above the active one."
+  },
+  "layerAddBelow": "New layer below",
+  "@layerAddBelow": {
+    "description": "Button: adds a layer below the active one."
+  },
+  "layerMoveUp": "Move layer up",
+  "@layerMoveUp": {
+    "description": "Tooltip: draws a layer above its neighbour."
+  },
+  "layerMoveDown": "Move layer down",
+  "@layerMoveDown": {
+    "description": "Tooltip: draws a layer below its neighbour."
+  },
+  "layersHint": "New ink, text and images go to the active layer. Higher layers are drawn above lower ones.",
+  "@layersHint": {
+    "description": "Explains the layers sheet."
+  },
+  "layersReadOnly": "This page cannot be changed.",
+  "@layersReadOnly": {
+    "description": "Shown instead of the layer controls for a read-only page."
   }
 }
