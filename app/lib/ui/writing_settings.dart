@@ -113,16 +113,6 @@ class InputSection extends StatelessWidget {
           format: (v) => v.round().toString(),
           onChanged: (v) => _change((c) => c.copyWith(smoothing: v.round())),
         ),
-        ChoiceRow<EraserMode>(
-          title: l10n.eraserModeLabel,
-          description: l10n.eraserModeDesc,
-          value: s.input.eraserMode,
-          labels: {
-            EraserMode.wholeStroke: l10n.eraserWholeStroke,
-            EraserMode.partialStroke: l10n.eraserPartialStroke,
-          },
-          onChanged: (v) => _change((c) => c.copyWith(eraserMode: v)),
-        ),
       ],
     );
   }

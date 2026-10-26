@@ -13,6 +13,7 @@ void main() {
       ..tool = EditorTool.pencil
       ..fingerDraws = true
       ..shapeSnap = false
+      ..eraserMode = EraserMode.partialStroke
       ..setColor(EditorTool.pencil, penPalette[2])
       ..setWidth(EditorTool.highlighter, 600)
       ..tool = EditorTool.eraser;
@@ -21,6 +22,8 @@ void main() {
     expect(b.lastBrush, EditorTool.pencil);
     expect(b.fingerDraws, isTrue);
     expect(b.shapeSnap, isFalse);
+    expect(b.eraserMode, EraserMode.partialStroke);
+    expect(ToolState().eraserMode, EraserMode.wholeStroke);
     expect(ToolState().shapeSnap, isTrue);
     expect(b.colorOf(EditorTool.pencil), penPalette[2]);
     expect(b.widthOf(EditorTool.highlighter), 600);

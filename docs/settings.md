@@ -77,7 +77,6 @@ Scope is "app" for every table in this section. Keys are the names in
 |---|---|---|---|---|---|---|
 | `input.only_pen_draws` | bool | `true`, `false` | `true` | app | v1 | Only the pen draws; fingers scroll and zoom (palm rejection). Sets the finger switch of the toolbar each time a note is opened; the switch changes it for the open note only. |
 | `input.smoothing` | int | 0 to 10 | 5 | app | v1 (setting only, not yet applied) | Pen smoothing level. |
-| `input.eraser_mode` | enum | `wholeStroke`, `partialStroke` | `wholeStroke` | app | v1 (setting only, not yet applied) | Eraser removes whole strokes or part of a stroke. |
 | `input.stylus_button` | enum | `none`, `eraser`, `undo` | `none` | app | later | Action of the stylus side button. The value set is provisional. |
 | `input.detect_eraser_end` | bool | `true`, `false` | `true` | app | later | Treat the eraser end of a stylus as the eraser. |
 | `input.pressure_sensitivity` | bool | `true`, `false` | `true` | app | later | Pressure changes line width. A curve is an open question. |
@@ -130,7 +129,7 @@ them through the format layer only.
 |---|---|
 | `settings.json` in the app support directory | All app settings of section 2, except the app password and the tool state. Written atomically (temporary file, flush, rename). |
 | secure storage (credential store) | The Nextcloud app password only. Never in `settings.json`. |
-| `tools.json` in the app support directory | Last tool, colors, widths and the finger switch (see section 5). |
+| `tools.json` in the app support directory | Last tool, colors, widths, eraser mode and the finger switch (see section 5). |
 | app cache | Per-note view state (zoom and scroll position), and the local copy of server notes in nextcloud mode. |
 | the `.onf` file | Document settings of section 3 only. |
 
@@ -141,7 +140,7 @@ stores its own colors), so it is in `settings.json`, keyed by the note path.
 
 These deliberately live elsewhere.
 
-- **Tool bar state** (current tool, color, width, finger switch while editing):
+- **Tool bar state** (current tool, color, width, eraser mode, finger switch while editing):
   app state in `tools.json`, restored only if `editor.remember_tool` is on. It
   is not a document setting.
 - **Per-note view state** (zoom, scroll position): cached in app storage, never
@@ -159,9 +158,7 @@ These deliberately live elsewhere.
    and the app decides at display time whether to show it light or dark
    (`paper_colors`, `new_notes.paper`). If a file-level "auto" is wanted, it needs a
    spec change.
-2. **Pen smoothing and partial eraser.** The settings exist, but the editor has
-   neither smoothing nor a partial-stroke eraser yet. Erasing part of the ink is
-   an operation of the writer (spec Section 7); no file change is needed.
+2. **Pen smoothing.** The setting exists, but the editor has no smoothing yet. The eraser mode (whole stroke or part of a stroke) is chosen in the toolbar while the eraser is selected and is not a setting. The partial eraser follows spec Section 7.6.1 and needs no file change.
 3. **Stylus button actions, eraser-end detection and pressure curve.** The value
    set of `input.stylus_button` is provisional. Whether pressure needs a curve
    instead of on/off is undecided.

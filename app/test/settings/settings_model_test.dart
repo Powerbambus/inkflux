@@ -18,7 +18,6 @@ void main() {
     expect(s.newNotes.orientation, DefaultOrientation.portrait);
     expect(s.input.onlyPenDraws, isTrue);
     expect(s.input.smoothing, 5);
-    expect(s.input.eraserMode, EraserMode.wholeStroke);
     expect(s.gestures.zoomMin, 0.5);
     expect(s.gestures.zoomMax, 8.0);
     expect(s.editor.autosaveSeconds, 5);
@@ -54,7 +53,6 @@ void main() {
       input: InputSettings(
         onlyPenDraws: false,
         smoothing: 9,
-        eraserMode: EraserMode.partialStroke,
         stylusButton: StylusButtonAction.undo,
         detectEraserEnd: false,
         pressureSensitivity: false,

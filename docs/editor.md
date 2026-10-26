@@ -13,8 +13,17 @@ Rules from the input spike (`input-spike.md`):
 - The inverted end of a stylus, and a stylus with its side button pressed,
   erase. The eraser tool does the same for any pointer that draws.
 - A cancelled pointer drops the stroke that it was drawing.
-- The eraser removes whole strokes and shapes. It checks the way between two
-  pointer samples, so a fast move does not skip ink. One drag is one undo step.
+- The eraser has two modes, chosen in the toolbar while the eraser is
+  selected. "Whole stroke" removes whole strokes and shapes. "Part of a stroke"
+  cuts out the part within reach of the eraser (the eraser radius plus half the
+  line width) as in spec Section 7.6.1: the remaining parts are new strokes at
+  the place of the original in the drawing order, they keep color, tool, width
+  and flags, a cut end lies on the border of the erased area (position,
+  pressure, time and tilt interpolated), a fountain pen stroke gets no taper at
+  a cut end, and every part's time starts at 0. A shape cannot keep a partly
+  erased outline, so a touched shape is deleted whole. Both modes check the way
+  between two pointer samples, so a fast move does not skip ink. One drag is
+  one undo step.
 - A page that cannot be edited (see below) shows a message when the pen
   touches it.
 

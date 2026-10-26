@@ -12,6 +12,7 @@ export 'src/edit/ink_to_onf.dart' show encodePageStrokes;
 export 'src/edit/note_editor.dart';
 export 'src/edit/shape_edit.dart';
 export 'src/edit/shape_recognizer.dart' show recognizeShape;
+export 'src/edit/stroke_erase.dart' show eraseFromStroke;
 export 'src/edit/text_editing.dart';
 export 'src/elements.dart';
 export 'src/image_probe.dart'

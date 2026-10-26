@@ -192,6 +192,49 @@ class FingerToggle extends StatelessWidget {
   }
 }
 
+/// Whole stroke or part of a stroke, shown while the eraser is selected.
+class EraserModeToggle extends StatelessWidget {
+  const EraserModeToggle({super.key, required this.tools});
+
+  final ToolState tools;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return ListenableBuilder(
+      listenable: tools,
+      builder: (context, _) {
+        if (tools.tool != EditorTool.eraser) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: SegmentedButton<EraserMode>(
+            key: const Key('eraser-mode'),
+            showSelectedIcon: false,
+            style: const ButtonStyle(
+              visualDensity: VisualDensity.compact,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            segments: [
+              ButtonSegment(
+                value: EraserMode.wholeStroke,
+                icon: const Icon(Icons.timeline, size: 18),
+                tooltip: l10n.eraserWholeStroke,
+              ),
+              ButtonSegment(
+                value: EraserMode.partialStroke,
+                icon: const Icon(Icons.content_cut, size: 18),
+                tooltip: l10n.eraserPartialStroke,
+              ),
+            ],
+            selected: {tools.eraserMode},
+            onSelectionChanged: (s) => tools.eraserMode = s.first,
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// Colour swatches of the selected tool, for the wide toolbar.
 class ColorSwatches extends StatelessWidget {
   const ColorSwatches({

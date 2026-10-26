@@ -251,8 +251,6 @@ class NewNoteDefaults {
 
 // Pen and input
 
-enum EraserMode { wholeStroke, partialStroke }
-
 /// [later] What the side button of a stylus does.
 enum StylusButtonAction { none, eraser, undo }
 
@@ -261,7 +259,6 @@ class InputSettings {
   const InputSettings({
     this.onlyPenDraws = true,
     this.smoothing = 5,
-    this.eraserMode = EraserMode.wholeStroke,
     this.stylusButton = StylusButtonAction.none,
     this.detectEraserEnd = true,
     this.pressureSensitivity = true,
@@ -272,7 +269,6 @@ class InputSettings {
 
   /// Pen smoothing, 0 (none) to 10 (strong).
   final int smoothing;
-  final EraserMode eraserMode;
 
   /// [later]
   final StylusButtonAction stylusButton;
@@ -288,14 +284,12 @@ class InputSettings {
   InputSettings copyWith({
     bool? onlyPenDraws,
     int? smoothing,
-    EraserMode? eraserMode,
     StylusButtonAction? stylusButton,
     bool? detectEraserEnd,
     bool? pressureSensitivity,
   }) => InputSettings(
     onlyPenDraws: onlyPenDraws ?? this.onlyPenDraws,
     smoothing: smoothing ?? this.smoothing,
-    eraserMode: eraserMode ?? this.eraserMode,
     stylusButton: stylusButton ?? this.stylusButton,
     detectEraserEnd: detectEraserEnd ?? this.detectEraserEnd,
     pressureSensitivity: pressureSensitivity ?? this.pressureSensitivity,
@@ -304,7 +298,6 @@ class InputSettings {
   Map<String, Object?> toJson() => {
     'only_pen_draws': onlyPenDraws,
     'smoothing': smoothing,
-    'eraser_mode': eraserMode.name,
     'stylus_button': stylusButton.name,
     'detect_eraser_end': detectEraserEnd,
     'pressure_sensitivity': pressureSensitivity,
@@ -321,7 +314,6 @@ class InputSettings {
         smoothingRange.min,
         smoothingRange.max,
       ),
-      eraserMode: _pick(EraserMode.values, m['eraser_mode'], d.eraserMode),
       stylusButton: _pick(
         StylusButtonAction.values,
         m['stylus_button'],

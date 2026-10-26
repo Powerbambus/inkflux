@@ -67,10 +67,8 @@ void main() {
   testWidgets('pen and input settings are saved', (tester) async {
     final store = await openSection(tester, 'Pen & input');
     await tester.tap(find.text('Only the pen draws'));
-    await tester.tap(find.text('Part of a stroke'));
     await tester.pumpAndSettle();
     expect(store.settings.input.onlyPenDraws, isFalse);
-    expect(store.settings.input.eraserMode, EraserMode.partialStroke);
   });
 
   testWidgets('a slider saves when released', (tester) async {

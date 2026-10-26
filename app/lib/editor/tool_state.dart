@@ -69,6 +69,9 @@ const laserSizeRange = (min: 4, max: 30);
 const penWidthRange = (min: 20, max: 200);
 const highlighterWidthRange = (min: 200, max: 800);
 
+/// Whether the eraser removes whole strokes or part of a stroke.
+enum EraserMode { wholeStroke, partialStroke }
+
 /// The tool, and colour and width of each pen. Not saved in the note; see
 /// `ToolStatePersistence` for how it is kept between runs.
 class ToolState extends ChangeNotifier {
@@ -89,6 +92,7 @@ class ToolState extends ChangeNotifier {
     EditorTool.text: 423,
     EditorTool.laser: 9,
   };
+  EraserMode _eraserMode = EraserMode.wholeStroke;
   bool _fingerDraws = false;
   bool _shapeSnap = true;
   bool _textBold = false;
@@ -118,6 +122,15 @@ class ToolState extends ChangeNotifier {
 
   /// The brush the pen button selects: the one used last.
   EditorTool get lastBrush => _lastBrush;
+
+  /// What the eraser removes. Chosen in the toolbar while the eraser is
+  /// selected.
+  EraserMode get eraserMode => _eraserMode;
+  set eraserMode(EraserMode value) {
+    if (value == _eraserMode) return;
+    _eraserMode = value;
+    notifyListeners();
+  }
 
   /// Touch with a finger draws (otherwise it pans and zooms; the pen draws).
   bool get fingerDraws => _fingerDraws;
@@ -181,6 +194,7 @@ class ToolState extends ChangeNotifier {
     'last_brush': _lastBrush.name,
     'style_tool': _styleTool.name,
     'finger_draws': _fingerDraws,
+    'eraser_mode': _eraserMode.name,
     'shape_snap': _shapeSnap,
     'text_bold': _textBold,
     'text_italic': _textItalic,
@@ -239,6 +253,9 @@ class ToolState extends ChangeNotifier {
     }
     if (json['finger_draws'] is bool) {
       _fingerDraws = json['finger_draws'] as bool;
+    }
+    for (final m in EraserMode.values) {
+      if (m.name == json['eraser_mode']) _eraserMode = m;
     }
     if (json['shape_snap'] is bool) _shapeSnap = json['shape_snap'] as bool;
     _lastBrush = named(json['last_brush'], brushOnly: true) ?? _lastBrush;

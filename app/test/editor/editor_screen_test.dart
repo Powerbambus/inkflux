@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inkflux/editor/tool_state.dart';
 import 'package:inkflux/settings/app_settings.dart';
 import 'package:inkflux/settings/settings_scope.dart';
 import 'package:inkflux/editor/editor_screen.dart';
@@ -279,6 +280,25 @@ void main() {
     ]);
   });
 
+  testWidgets('the eraser mode is chosen in the toolbar, with the eraser', (
+    tester,
+  ) async {
+    final h = await Harness.create('synthetic-minimal.onf');
+    await pumpEditor(tester, h);
+    final tools = tester
+        .widget<EditorViewport>(find.byType(EditorViewport))
+        .tools;
+    expect(find.byKey(const Key('eraser-mode')), findsNothing);
+    await pickTool(tester, 'eraser');
+    expect(find.byKey(const Key('eraser-mode')), findsOneWidget);
+    expect(tools.eraserMode, EraserMode.wholeStroke);
+    await tester.tap(find.byTooltip('Part of a stroke'));
+    await tester.pump();
+    expect(tools.eraserMode, EraserMode.partialStroke);
+    await pickTool(tester, 'select');
+    expect(find.byKey(const Key('eraser-mode')), findsNothing);
+  });
+
   testWidgets('the eraser removes strokes; one drag is one undo step', (
     tester,
   ) async {
@@ -308,6 +328,33 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pump();
     expect(await h.inkInStorage(), 2);
+  });
+
+  testWidgets('the partial eraser cuts a stroke in two; one undo joins it', (
+    tester,
+  ) async {
+    final h = await Harness.create('synthetic-minimal.onf');
+    await pumpEditor(tester, h);
+    await drag(
+      tester,
+      from: const Offset(200, 200),
+      to: const Offset(600, 200),
+    );
+    await pickTool(tester, 'eraser');
+    await tester.tap(find.byTooltip('Part of a stroke'));
+    await tester.pump();
+    await drag(
+      tester,
+      from: const Offset(400, 150),
+      to: const Offset(400, 250),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(await h.inkInStorage(), 2);
+    await tester.tap(find.byTooltip('Undo'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(await h.inkInStorage(), 1);
   });
 
   testWidgets('the inverted end of the stylus erases', (tester) async {

@@ -1597,6 +1597,10 @@ class EditorViewportState extends State<EditorViewport>
     for (var i = 1; i <= steps; i++) {
       final at = Offset.lerp(from, screen, i / steps)!;
       final p = _toPage(live.pageIndex, at);
+      if (widget.tools.eraserMode == EraserMode.partialStroke) {
+        widget.editor.eraseInkPartial(live.pageIndex, p.dx, p.dy, radius);
+        continue;
+      }
       final hits = widget.editor.inkAt(live.pageIndex, p.dx, p.dy, radius);
       if (hits.isNotEmpty) widget.editor.eraseInk(live.pageIndex, hits);
     }

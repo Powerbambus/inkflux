@@ -19,6 +19,7 @@ import 'commands.dart';
 import 'editable_page.dart';
 import 'ink_geometry.dart';
 import 'ink_to_onf.dart';
+import 'stroke_erase.dart';
 import 'text_editing.dart';
 
 // SPEC-AMBIGUITY: Section 10.5 covers readers only (SPEC-FINDINGS F32). A page
@@ -228,6 +229,56 @@ class NoteEditor {
     }
     if (items.isEmpty) return 0;
     final command = RemoveInk(pageIndex, items);
+    _emit(command.apply(pages));
+    _record(command);
+    return items.length;
+  }
+
+  /// Erases the part of the ink of [pageIndex] within [radius] of ([x], [y])
+  /// as one step (the partial eraser, spec Section 7.6.1). A stroke is cut:
+  /// what remains of it stays in the drawing order as one or more strokes. A
+  /// shape cannot keep a partly erased outline, so a touched shape is
+  /// deleted. Returns how many elements were changed.
+  int eraseInkPartial(int pageIndex, double x, double y, double radius) {
+    _checkEditable(pageIndex);
+    final page = pages[pageIndex];
+    var nextId = page.nextInkId();
+    final items = <({int layer, int position, Ink before, List<Ink> after})>[];
+    for (final layer in page.layers) {
+      for (var i = 0; i < layer.ink.length; i++) {
+        final ink = layer.ink[i];
+        if (!ink.bounds.inflate(radius).contains(x, y)) continue;
+        switch (ink) {
+          case Stroke():
+            final rest = eraseFromStroke(
+              ink,
+              x,
+              y,
+              radius + ink.baseWidth / 2,
+              () => nextId++,
+            );
+            if (rest != null) {
+              items.add((
+                layer: layer.number,
+                position: i,
+                before: ink,
+                after: rest,
+              ));
+            }
+          case ShapeElement():
+            if (ink.hitTest(x, y, radius)) {
+              items.add((
+                layer: layer.number,
+                position: i,
+                before: ink,
+                after: const <Ink>[],
+              ));
+            }
+        }
+      }
+    }
+    if (items.isEmpty) return 0;
+    final command = ReplaceInk(pageIndex, items);
     _emit(command.apply(pages));
     _record(command);
     return items.length;

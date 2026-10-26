@@ -117,6 +117,52 @@ final class RemoveInk extends EditCommand {
   }
 }
 
+/// Replaces ink by the parts of it that remain after erasing (none: the ink
+/// is deleted), at the same place in the drawing order.
+final class ReplaceInk extends EditCommand {
+  ReplaceInk(this.pageIndex, this.items);
+
+  final int pageIndex;
+
+  /// The ink before, and what replaces it, with its layer and position.
+  final List<({int layer, int position, Ink before, List<Ink> after})> items;
+
+  @override
+  String get label => 'Erase';
+
+  // Highest positions first, so that the positions of the others stay valid
+  // in both directions.
+  List<({int layer, int position, Ink before, List<Ink> after})> get _sorted =>
+      [...items]..sort((a, b) {
+        final c = a.layer.compareTo(b.layer);
+        return c != 0 ? -c : b.position.compareTo(a.position);
+      });
+
+  @override
+  List<EditChange> apply(List<EditablePage> pages) {
+    final changes = <EditChange>[];
+    for (final item in _sorted) {
+      final list = pages[pageIndex].layer(item.layer).ink;
+      list.removeAt(item.position);
+      list.insertAll(item.position, item.after);
+      changes.add(EditChange(pageIndex, item.before.bounds));
+    }
+    return changes;
+  }
+
+  @override
+  List<EditChange> revert(List<EditablePage> pages) {
+    final changes = <EditChange>[];
+    for (final item in _sorted) {
+      final list = pages[pageIndex].layer(item.layer).ink;
+      list.removeRange(item.position, item.position + item.after.length);
+      list.insert(item.position, item.before);
+      changes.add(EditChange(pageIndex, item.before.bounds));
+    }
+    return changes;
+  }
+}
+
 /// Moves or reshapes ink: puts a changed copy in place of each element, at the same
 /// position in the drawing order.
 final class MoveInk extends EditCommand {
