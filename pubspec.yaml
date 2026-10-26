@@ -8,4 +8,6 @@ workspace:
   - packages/onf_format
   - packages/inkflux_core
   - packages/inkflux_storage
+  - packages/inkflux_sync
+  - packages/inkflux_webdav
   - app

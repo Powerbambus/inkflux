@@ -4,26 +4,69 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import '../settings/app_settings.dart';
+import '../settings/sync_interfaces.dart';
 import '../theme/ink_tokens.dart';
+import 'nextcloud_settings.dart';
 
-/// First run: where should the notes live? Only "On this device" works so
-/// far; Nextcloud is shown as unavailable.
-class OnboardingScreen extends StatelessWidget {
+/// First run: where should the notes live? "On this device" always works;
+/// Nextcloud works when the app gives the screen its settings and services
+/// (otherwise it is shown as coming later).
+class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
     super.key,
     required this.onContinue,
     this.storesInsideApp = false,
+    this.settings,
+    this.services,
+    this.onContinueNextcloud,
   });
 
+  /// "Continue" with "On this device".
   final VoidCallback onContinue;
 
   /// Android: say that notes live inside the app.
   final bool storesInsideApp;
 
+  /// The Nextcloud option: the fields it edits, the services behind them, and
+  /// what "Continue" does when it is chosen (switch the storage).
+  final SettingsController? settings;
+  final StorageServices? services;
+  final Future<void> Function()? onContinueNextcloud;
+
+  bool get nextcloudAvailable =>
+      settings != null && services != null && onContinueNextcloud != null;
+
+  @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  final _fields = GlobalKey<NextcloudFieldsState>();
+  bool _nextcloud = false;
+  bool _busy = false;
+
+  Future<void> _continue() async {
+    if (!_nextcloud) {
+      widget.onContinue();
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await _fields.currentState?.flush();
+      if (!mounted) return;
+      // Checks the connection, makes the first sync, opens the library.
+      await runOrNotAvailable(context, widget.onContinueNextcloud!);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = context.ink;
+    final available = widget.nextcloudAvailable;
     return Scaffold(
       backgroundColor: t.background,
       body: SafeArea(
@@ -68,29 +111,55 @@ class OnboardingScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  StorageOptionCard(
-                    icon: Icons.cloud_outlined,
-                    title: l10n.storageNextcloud,
-                    description: l10n.storageNextcloudDesc,
-                    selected: false,
-                    enabled: false,
-                    badge: l10n.comingLater,
+                  InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: available && !_busy
+                        ? () => setState(() => _nextcloud = true)
+                        : null,
+                    child: StorageOptionCard(
+                      icon: Icons.cloud_outlined,
+                      title: l10n.storageNextcloud,
+                      description: l10n.storageNextcloudDesc,
+                      selected: available && _nextcloud,
+                      enabled: available,
+                      badge: available ? null : l10n.comingLater,
+                      footer: available && _nextcloud
+                          ? NextcloudFields(
+                              key: _fields,
+                              settings: widget.settings!,
+                              services: widget.services!,
+                              showUseButton: false,
+                            )
+                          : null,
+                    ),
                   ),
                   const SizedBox(height: 14),
-                  StorageOptionCard(
-                    icon: Icons.smartphone_outlined,
-                    title: l10n.storageDevice,
-                    description: storesInsideApp
-                        ? l10n.storageDeviceDescAndroid
-                        : l10n.storageDeviceDesc,
-                    selected: true,
+                  InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: _busy
+                        ? null
+                        : () => setState(() => _nextcloud = false),
+                    child: StorageOptionCard(
+                      icon: Icons.smartphone_outlined,
+                      title: l10n.storageDevice,
+                      description: widget.storesInsideApp
+                          ? l10n.storageDeviceDescAndroid
+                          : l10n.storageDeviceDesc,
+                      selected: !(available && _nextcloud),
+                    ),
                   ),
                   const SizedBox(height: 24),
                   Align(
                     alignment: Alignment.centerRight,
                     child: FilledButton(
-                      onPressed: onContinue,
-                      child: Text(l10n.continueLabel),
+                      onPressed: _busy ? null : _continue,
+                      child: _busy
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(l10n.continueLabel),
                     ),
                   ),
                 ],

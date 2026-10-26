@@ -1798,5 +1798,137 @@
   "exportIncludePaperDesc": "Off: the exported pages have no paper color or pattern.",
   "@exportIncludePaperDesc": {
     "description": "Hint."
+  },
+  "syncNow": "Sync now",
+  "@syncNow": {
+    "description": "Button that starts a sync with the server."
+  },
+  "syncSyncing": "Syncing…",
+  "@syncSyncing": {
+    "description": "Status while a sync runs."
+  },
+  "syncUpToDate": "Everything is up to date.",
+  "@syncUpToDate": {
+    "description": "Result of a sync."
+  },
+  "syncOffline": "The server cannot be reached. Your changes stay on this device and are sent later.",
+  "@syncOffline": {
+    "description": "Result of a sync."
+  },
+  "syncFailed": "Sync failed.",
+  "@syncFailed": {
+    "description": "Result of a sync."
+  },
+  "syncProblems": "{count, plural, =1{1 note could not be synced and will be tried again.} other{{count} notes could not be synced and will be tried again.}}",
+  "@syncProblems": {
+    "description": "Result of a sync.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncConflicts": "{count, plural, =1{1 note was changed in two places. Your conflict setting was applied.} other{{count} notes were changed in two places. Your conflict setting was applied.}}",
+  "@syncConflicts": {
+    "description": "Result of a sync.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "actionIncomplete": "Enter the server address, user name and app password first.",
+  "@actionIncomplete": {
+    "description": "Shown when the Nextcloud settings are not complete."
+  },
+  "actionUnsynced": "Some changes are not on the server yet. Connect and sync first, then try again.",
+  "@actionUnsynced": {
+    "description": "Shown when clearing the cache would lose changes."
+  },
+  "nextcloudBaseFolderHelp": "Created on the server if it does not exist.",
+  "@nextcloudBaseFolderHelp": {
+    "description": "Hint of the folder field."
+  },
+  "storageNextcloudLabel": "Nextcloud · {server}",
+  "@storageNextcloudLabel": {
+    "description": "Name of the open storage in the library.",
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "actionFailed": "That did not work: {details}",
+  "@actionFailed": {
+    "description": "Shown when a storage action fails for a reason the app does not know. The details are the technical message.",
+    "placeholders": {
+      "details": {
+        "type": "String"
+      }
+    }
+  },
+  "useNextcloud": "Use Nextcloud",
+  "@useNextcloud": {
+    "description": "Button in the Nextcloud card that switches the storage to Nextcloud."
+  },
+  "scopeRoot": "Whole Nextcloud",
+  "@scopeRoot": {
+    "description": "Option: keep everything of the Nextcloud on this device."
+  },
+  "scopeRootDesc": "All folders of your Nextcloud, with their notes and PDFs.",
+  "@scopeRootDesc": {
+    "description": "Description of the option."
+  },
+  "scopeApp": "InkFlux folder",
+  "@scopeApp": {
+    "description": "Option: keep one folder of the Nextcloud on this device."
+  },
+  "scopeAppDesc": "One folder on the server. Nothing else is touched.",
+  "@scopeAppDesc": {
+    "description": "Description of the option."
+  },
+  "scopeSelected": "Choose specific folders",
+  "@scopeSelected": {
+    "description": "Option: keep only picked folders on this device."
+  },
+  "scopeSelectedDesc": "Only the folders you pick.",
+  "@scopeSelectedDesc": {
+    "description": "Description of the option."
+  },
+  "chooseFolders": "Choose folders…",
+  "@chooseFolders": {
+    "description": "Button that opens the folder picker."
+  },
+  "noFoldersChosen": "No folders chosen yet.",
+  "@noFoldersChosen": {
+    "description": "Shown under the folder option while the list is empty."
+  },
+  "folderPickerTitle": "Choose folders",
+  "@folderPickerTitle": {
+    "description": "Title of the folder picker."
+  },
+  "folderPickerEmpty": "No subfolders here.",
+  "@folderPickerEmpty": {
+    "description": "Shown in the folder picker."
+  },
+  "folderPickerOpen": "Open folder",
+  "@folderPickerOpen": {
+    "description": "Tooltip of the button that opens a folder in the picker."
+  },
+  "folderPickerUp": "Up",
+  "@folderPickerUp": {
+    "description": "Tooltip of the button that goes to the parent folder in the picker."
+  },
+  "folderPickerDone": "Done",
+  "@folderPickerDone": {
+    "description": "Button that closes the folder picker with the choice."
+  },
+  "applyAndSync": "Apply and sync",
+  "@applyAndSync": {
+    "description": "Button that applies changed Nextcloud settings."
+  },
+  "actionFolderMissing": "A chosen folder no longer exists on the server.",
+  "@actionFolderMissing": {
+    "description": "Shown when a chosen folder is gone."
   }
 }

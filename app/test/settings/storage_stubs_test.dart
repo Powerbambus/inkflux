@@ -44,6 +44,15 @@ void main() {
     expect(store.settings.storageMode, StorageMode.local);
   });
 
+  testWidgets('the Use Nextcloud button asks to switch', (tester) async {
+    await openSettings(tester);
+    final button = find.widgetWithText(FilledButton, 'Use Nextcloud');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('Switch storage?'), findsOneWidget);
+  });
+
   testWidgets('Nextcloud fields are saved; the password is not', (
     tester,
   ) async {
@@ -61,6 +70,8 @@ void main() {
       find.widgetWithText(TextField, 'App password'),
       'secret-app-password',
     );
+    await tester.ensureVisible(find.text('Save password'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save password'));
     await tester.pumpAndSettle();
     expect(find.text('This is not available yet.'), findsOneWidget);

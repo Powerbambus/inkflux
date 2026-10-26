@@ -6,6 +6,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:inkflux/settings/app_settings.dart';
 
 void main() {
+  test('Nextcloud scope: default, old files and unknown values', () {
+    expect(const NextcloudSettings().scope, NextcloudScope.appFolder);
+    // A file written before the scope existed.
+    expect(
+      NextcloudSettings.fromJson({'base_folder': ''}).scope,
+      NextcloudScope.root,
+    );
+    expect(
+      NextcloudSettings.fromJson({'base_folder': 'Notes'}).scope,
+      NextcloudScope.appFolder,
+    );
+    expect(
+      NextcloudSettings.fromJson({'scope': 'nonsense'}).scope,
+      NextcloudScope.appFolder,
+    );
+    expect(
+      NextcloudSettings.fromJson({
+        'scope': 'selected',
+        'folders': ['A', 3, 'B/C'],
+      }).folders,
+      ['A', 'B/C'],
+    );
+    expect(NextcloudSettings.fromJson({'folders': 'x'}).folders, isEmpty);
+  });
+
   test('the defaults are those of docs/settings.md', () {
     const s = AppSettings();
     expect(s.nextcloud.baseFolder, 'InkFlux');
@@ -33,6 +58,8 @@ void main() {
         serverUrl: 'https://cloud.example.org',
         username: 'me',
         baseFolder: 'Notes',
+        scope: NextcloudScope.selected,
+        folders: ['Uni', 'Work/Notes'],
       ),
       sync: SyncSettings(
         mode: SyncMode.manual,

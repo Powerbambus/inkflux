@@ -9,6 +9,33 @@ import 'settings_model.dart';
 // implementations are written by the maintainer (see docs/settings.md,
 // section "Stubs"). Each stub throws UnimplementedError.
 
+/// Why a storage action (switching, clearing the cache) did not happen. The
+/// UI shows a message for each; nothing was changed.
+enum ActionProblem {
+  /// Server address, user name or app password is missing or unusable.
+  incomplete,
+  unreachable,
+  unauthorized,
+  notNextcloud,
+
+  /// The cache holds changes that are not on the server yet.
+  unsynced,
+
+  /// A folder the user chose no longer exists on the server.
+  folderMissing,
+}
+
+/// Thrown by the services below when an action cannot be done; the settings
+/// screen shows the message for [problem].
+class StorageActionException implements Exception {
+  const StorageActionException(this.problem);
+
+  final ActionProblem problem;
+
+  @override
+  String toString() => 'StorageActionException(${problem.name})';
+}
+
 /// The result of a connection test.
 enum ConnectionResult { ok, unreachable, unauthorized, notNextcloud }
 
@@ -16,6 +43,14 @@ enum ConnectionResult { ok, unreachable, unauthorized, notNextcloud }
 abstract class ConnectionTester {
   /// Checks that [settings] and [appPassword] reach a Nextcloud server.
   Future<ConnectionResult> test(NextcloudSettings settings, String appPassword);
+}
+
+/// The folders on the server, for the folder picker.
+abstract class RemoteFolders {
+  /// The names of the folders directly inside [parent], a path on the server
+  /// (empty for the top). Throws [StorageActionException] if the server cannot
+  /// be used.
+  Future<List<String>> folders(String parent);
 }
 
 /// "Clear cache" in the Nextcloud settings.
@@ -68,6 +103,16 @@ class StubConnectionTester implements ConnectionTester {
   }
 }
 
+class StubRemoteFolders implements RemoteFolders {
+  const StubRemoteFolders();
+
+  @override
+  Future<List<String>> folders(String parent) {
+    // TODO(user): list the folders of the server.
+    throw UnimplementedError('RemoteFolders.folders');
+  }
+}
+
 class StubCacheManager implements CacheManager {
   const StubCacheManager();
 
@@ -107,6 +152,7 @@ class StorageServices {
   const StorageServices({
     this.credentials = const StubCredentialStore(),
     this.connection = const StubConnectionTester(),
+    this.remoteFolders = const StubRemoteFolders(),
     this.cache = const StubCacheManager(),
     this.switcher = const StubStorageModeSwitcher(),
     this.conflicts = const StubConflictResolver(),
@@ -114,6 +160,7 @@ class StorageServices {
 
   final CredentialStore credentials;
   final ConnectionTester connection;
+  final RemoteFolders remoteFolders;
   final CacheManager cache;
   final StorageModeSwitcher switcher;
   final ConflictResolver conflicts;

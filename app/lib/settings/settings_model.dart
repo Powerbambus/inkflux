@@ -34,6 +34,18 @@ Map<Object?, Object?> _map(Object? v) => v is Map ? v : const {};
 /// Where notes are stored.
 enum StorageMode { local, nextcloud }
 
+/// Which part of the Nextcloud is kept on this device.
+enum NextcloudScope {
+  /// Every folder of the user's files.
+  root,
+
+  /// One folder on the server (default `InkFlux`).
+  appFolder,
+
+  /// Only the folders the user picked.
+  selected,
+}
+
 /// The Nextcloud connection. The app password is NOT here: it belongs in the
 /// secure storage (see `credential_store.dart`).
 @immutable
@@ -41,38 +53,69 @@ class NextcloudSettings {
   const NextcloudSettings({
     this.serverUrl = '',
     this.username = '',
-    this.baseFolder = 'InkFlux',
+    this.baseFolder = defaultAppFolder,
+    this.scope = NextcloudScope.appFolder,
+    this.folders = const [],
   });
+
+  static const defaultAppFolder = 'InkFlux';
 
   final String serverUrl;
   final String username;
 
-  /// Folder on the server below which the notes are kept.
+  /// For [NextcloudScope.appFolder]: the folder on the server below which the
+  /// notes are kept. Blank means [defaultAppFolder].
   final String baseFolder;
+
+  final NextcloudScope scope;
+
+  /// For [NextcloudScope.selected]: the folders to keep, as paths on the
+  /// server (`Work/Notes`).
+  final List<String> folders;
 
   NextcloudSettings copyWith({
     String? serverUrl,
     String? username,
     String? baseFolder,
+    NextcloudScope? scope,
+    List<String>? folders,
   }) => NextcloudSettings(
     serverUrl: serverUrl ?? this.serverUrl,
     username: username ?? this.username,
     baseFolder: baseFolder ?? this.baseFolder,
+    scope: scope ?? this.scope,
+    folders: folders ?? this.folders,
   );
 
   Map<String, Object?> toJson() => {
     'server_url': serverUrl,
     'username': username,
     'base_folder': baseFolder,
+    'scope': scope.name,
+    'folders': folders,
   };
 
   static NextcloudSettings fromJson(Object? json) {
     final m = _map(json);
     const d = NextcloudSettings();
+    final base = _string(m['base_folder'], d.baseFolder);
+    // Files from before the scope existed: an empty folder meant the whole
+    // Nextcloud.
+    final legacy = base.trim().isEmpty
+        ? NextcloudScope.root
+        : NextcloudScope.appFolder;
+    final rawFolders = m['folders'];
     return NextcloudSettings(
       serverUrl: _string(m['server_url'], d.serverUrl),
       username: _string(m['username'], d.username),
-      baseFolder: _string(m['base_folder'], d.baseFolder),
+      baseFolder: base,
+      scope: _pick(NextcloudScope.values, m['scope'], legacy),
+      folders: rawFolders is List
+          ? [
+              for (final f in rawFolders)
+                if (f is String) f,
+            ]
+          : d.folders,
     );
   }
 }

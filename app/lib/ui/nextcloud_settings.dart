@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../settings/app_settings.dart';
+import '../theme/ink_tokens.dart';
 import '../settings/sync_interfaces.dart';
+import 'nextcloud_folder_picker.dart';
 
 /// Runs [action]. A stub that is not written yet says so in a snack bar
 /// instead of failing. Returns null in that case.
@@ -14,16 +16,37 @@ Future<T?> runOrNotAvailable<T>(
   Future<T> Function() action,
 ) async {
   final messenger = ScaffoldMessenger.of(context);
-  final message = AppLocalizations.of(context).notAvailableYet;
+  final l10n = AppLocalizations.of(context);
+  void say(String message) => messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
   try {
     return await action();
   } on UnimplementedError {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    say(l10n.notAvailableYet);
+    return null;
+  } on StorageActionException catch (e) {
+    say(actionProblemMessage(l10n, e.problem));
+    return null;
+  } on Object catch (e, stack) {
+    // Never fail silently: the user sees the cause and the console has the
+    // stack trace.
+    debugPrint('storage action failed: $e\n$stack');
+    say(l10n.actionFailed(e.toString()));
     return null;
   }
 }
+
+/// The sentence for a storage action that did not happen.
+String actionProblemMessage(AppLocalizations l10n, ActionProblem problem) =>
+    switch (problem) {
+      ActionProblem.incomplete => l10n.actionIncomplete,
+      ActionProblem.unreachable => l10n.connectionUnreachable,
+      ActionProblem.unauthorized => l10n.connectionUnauthorized,
+      ActionProblem.notNextcloud => l10n.connectionNotNextcloud,
+      ActionProblem.unsynced => l10n.actionUnsynced,
+      ActionProblem.folderMissing => l10n.actionFolderMissing,
+    };
 
 /// Asks before the storage is switched. Only the dialog and the call of
 /// [StorageServices.switcher] are here; what a switch does is not.
@@ -125,16 +148,20 @@ class NextcloudFields extends StatefulWidget {
     super.key,
     required this.settings,
     required this.services,
+    this.showUseButton = true,
   });
 
   final SettingsController settings;
   final StorageServices services;
 
+  /// The "Use Nextcloud" button; the first-run screen has its own Continue.
+  final bool showUseButton;
+
   @override
-  State<NextcloudFields> createState() => _NextcloudFieldsState();
+  State<NextcloudFields> createState() => NextcloudFieldsState();
 }
 
-class _NextcloudFieldsState extends State<NextcloudFields> {
+class NextcloudFieldsState extends State<NextcloudFields> {
   final _password = TextEditingController();
 
   @override
@@ -157,7 +184,37 @@ class _NextcloudFieldsState extends State<NextcloudFields> {
     if (saved == true) _password.clear();
   }
 
+  /// Commits what is being typed: the focused field and a password that was
+  /// typed but not saved yet. Call before an action that reads the settings.
+  Future<void> flush() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await Future<void>.delayed(Duration.zero); // focus listeners run
+    if (mounted) await _savePassword();
+  }
+
+  Future<void> _chooseFolders() async {
+    await flush();
+    if (!mounted) return;
+    final picked = await showFolderPicker(
+      context,
+      remote: widget.services.remoteFolders,
+      initial: widget.settings.value.nextcloud.folders,
+    );
+    if (picked != null) _update((c) => c.copyWith(folders: picked));
+  }
+
+  Future<void> _apply() async {
+    await flush();
+    if (!mounted) return;
+    await runOrNotAvailable(
+      context,
+      () => widget.services.switcher.switchTo(StorageMode.nextcloud),
+    );
+  }
+
   Future<void> _testConnection() async {
+    await flush();
+    if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final result = await runOrNotAvailable(context, () async {
@@ -183,7 +240,12 @@ class _NextcloudFieldsState extends State<NextcloudFields> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.settings,
+    builder: (context, _) => _buildFields(context),
+  );
+
+  Widget _buildFields(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final n = widget.settings.value.nextcloud;
     const gap = SizedBox(height: 14);
@@ -231,19 +293,169 @@ class _NextcloudFieldsState extends State<NextcloudFields> {
           ],
         ),
         gap,
-        SettingTextField(
-          label: l10n.nextcloudBaseFolder,
-          value: n.baseFolder,
-          onCommit: (v) => _update((c) => c.copyWith(baseFolder: v.trim())),
-        ),
+        for (final scope in NextcloudScope.values) ...[
+          _ScopeOption(
+            scope: scope,
+            selected: n.scope == scope,
+            onTap: () => _update((c) => c.copyWith(scope: scope)),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (n.scope == NextcloudScope.appFolder) ...[
+          gap,
+          SettingTextField(
+            label: l10n.nextcloudBaseFolder,
+            helper: l10n.nextcloudBaseFolderHelp,
+            value: n.baseFolder,
+            onCommit: (v) => _update((c) => c.copyWith(baseFolder: v.trim())),
+          ),
+        ],
+        if (n.scope == NextcloudScope.selected) ...[
+          gap,
+          _SelectedFolders(
+            folders: n.folders,
+            onRemove: (f) =>
+                _update((c) => c.copyWith(folders: [...c.folders]..remove(f))),
+            onChoose: _chooseFolders,
+          ),
+        ],
         gap,
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton(
-            onPressed: _testConnection,
-            child: Text(l10n.testConnection),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            OutlinedButton(
+              onPressed: _testConnection,
+              child: Text(l10n.testConnection),
+            ),
+            if (widget.showUseButton &&
+                widget.settings.value.storageMode == StorageMode.nextcloud)
+              FilledButton(onPressed: _apply, child: Text(l10n.applyAndSync)),
+            // Testing the connection does not choose Nextcloud; this does.
+            if (widget.showUseButton &&
+                widget.settings.value.storageMode != StorageMode.nextcloud)
+              FilledButton(
+                onPressed: () async {
+                  await flush();
+                  if (!context.mounted) return;
+                  await confirmStorageSwitch(
+                    context,
+                    StorageMode.nextcloud,
+                    widget.services,
+                  );
+                },
+                child: Text(l10n.useNextcloud),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// One of the three scopes, as a radio row.
+class _ScopeOption extends StatelessWidget {
+  const _ScopeOption({
+    required this.scope,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final NextcloudScope scope;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = context.ink;
+    final (title, description) = switch (scope) {
+      NextcloudScope.root => (l10n.scopeRoot, l10n.scopeRootDesc),
+      NextcloudScope.appFolder => (l10n.scopeApp, l10n.scopeAppDesc),
+      NextcloudScope.selected => (l10n.scopeSelected, l10n.scopeSelectedDesc),
+    };
+    return Semantics(
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      button: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? t.accent : t.border,
+              width: selected ? 2 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                size: 20,
+                color: selected ? t.accent : t.borderStrong,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      description,
+                      style: TextStyle(fontSize: 13, color: t.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The chosen folders and the button that opens the picker.
+class _SelectedFolders extends StatelessWidget {
+  const _SelectedFolders({
+    required this.folders,
+    required this.onRemove,
+    required this.onChoose,
+  });
+
+  final List<String> folders;
+  final ValueChanged<String> onRemove;
+  final VoidCallback onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = context.ink;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (folders.isEmpty)
+          Text(l10n.noFoldersChosen, style: TextStyle(color: t.muted))
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final f in folders)
+                InputChip(label: Text(f), onDeleted: () => onRemove(f)),
+            ],
+          ),
+        const SizedBox(height: 10),
+        OutlinedButton(onPressed: onChoose, child: Text(l10n.chooseFolders)),
       ],
     );
   }

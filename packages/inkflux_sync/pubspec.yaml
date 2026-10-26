@@ -1,0 +1,15 @@
+name: inkflux_sync
+version: 0.1.0
+description: Two-way sync between a local cache and a remote NoteStorage (Nextcloud), pure Dart.
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  inkflux_storage: ^0.1.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0

@@ -7,11 +7,13 @@ import 'package:inkflux_storage/inkflux_storage.dart';
 import '../l10n/app_localizations.dart';
 import '../library/library_controller.dart';
 import '../theme/ink_tokens.dart';
+import '../nextcloud/sync_controller.dart';
 import 'common.dart';
 import 'errors.dart';
 import 'exchange_actions.dart';
 import 'library_actions.dart';
 import 'library_cards.dart';
+import 'sync_button.dart';
 
 /// The library: folders and notes of the storage. A sidebar layout on wide
 /// screens (tablet, desktop), a single column with a bottom bar on phones.
@@ -21,6 +23,7 @@ class LibraryScreen extends StatelessWidget {
     required this.library,
     required this.onOpenSettings,
     required this.storageLabel,
+    this.sync,
   });
 
   final LibraryController library;
@@ -28,6 +31,9 @@ class LibraryScreen extends StatelessWidget {
 
   /// Shown at the bottom of the sidebar: where the notes are.
   final String storageLabel;
+
+  /// The sync of a Nextcloud library; null for a local folder.
+  final SyncController? sync;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -38,8 +44,13 @@ class LibraryScreen extends StatelessWidget {
               library: library,
               onOpenSettings: onOpenSettings,
               storageLabel: storageLabel,
+              sync: sync,
             )
-          : _PhoneLibrary(library: library, onOpenSettings: onOpenSettings),
+          : _PhoneLibrary(
+              library: library,
+              onOpenSettings: onOpenSettings,
+              sync: sync,
+            ),
     ),
   );
 }
@@ -161,11 +172,13 @@ class _WideLibrary extends StatelessWidget {
     required this.library,
     required this.onOpenSettings,
     required this.storageLabel,
+    this.sync,
   });
 
   final LibraryController library;
   final VoidCallback onOpenSettings;
   final String storageLabel;
+  final SyncController? sync;
 
   @override
   Widget build(BuildContext context) {
@@ -192,6 +205,7 @@ class _WideLibrary extends StatelessWidget {
               library: library,
               onOpenSettings: onOpenSettings,
               storageLabel: storageLabel,
+              sync: sync,
             ),
           ),
           Expanded(
@@ -372,11 +386,13 @@ class _Sidebar extends StatefulWidget {
     required this.library,
     required this.onOpenSettings,
     required this.storageLabel,
+    this.sync,
   });
 
   final LibraryController library;
   final VoidCallback onOpenSettings;
   final String storageLabel;
+  final SyncController? sync;
 
   @override
   State<_Sidebar> createState() => _SidebarState();
@@ -516,6 +532,8 @@ class _SidebarState extends State<_Sidebar> {
                     style: TextStyle(fontSize: 13, color: t.muted),
                   ),
                 ),
+                if (widget.sync != null)
+                  SyncButton(sync: widget.sync!, color: t.textSecondary),
                 IconButton(
                   tooltip: l10n.librarySettingsTab,
                   onPressed: widget.onOpenSettings,
@@ -643,10 +661,15 @@ class _TreeLevel extends StatelessWidget {
 // --- phone layout ---------------------------------------------------------------
 
 class _PhoneLibrary extends StatelessWidget {
-  const _PhoneLibrary({required this.library, required this.onOpenSettings});
+  const _PhoneLibrary({
+    required this.library,
+    required this.onOpenSettings,
+    this.sync,
+  });
 
   final LibraryController library;
   final VoidCallback onOpenSettings;
+  final SyncController? sync;
 
   @override
   Widget build(BuildContext context) {
@@ -713,6 +736,8 @@ class _PhoneLibrary extends StatelessWidget {
                                     ),
                                     color: t.text,
                                   ),
+                                  if (sync != null)
+                                    SyncButton(sync: sync!, color: t.text),
                                   IconButton(
                                     tooltip: l10n.librarySettingsTab,
                                     onPressed: onOpenSettings,

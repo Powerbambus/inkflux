@@ -20,6 +20,7 @@ Future<void> main(List<String> args) async {
   runApp(
     InkFluxApp(
       settingsStore: FileSettingsStore('${support.path}/settings.json'),
+      supportPath: support.path,
       toolStore: FileToolStore('${support.path}/tools.json'),
       // A file passed on the command line is opened at start.
       initialFile: args.isEmpty ? null : args.first,
@@ -31,6 +32,7 @@ class InkFluxApp extends StatefulWidget {
   const InkFluxApp({
     super.key,
     required this.settingsStore,
+    this.supportPath,
     this.folders = const PlatformFolderService(),
     this.toolStore,
     this.exchange,
@@ -43,6 +45,9 @@ class InkFluxApp extends StatefulWidget {
   });
 
   final SettingsStore settingsStore;
+
+  /// The app support directory; without it there is no Nextcloud mode (tests).
+  final String? supportPath;
   final FolderService folders;
 
   /// The system file dialogs and files from other apps; the real ones by
@@ -120,6 +125,7 @@ class _InkFluxAppState extends State<InkFluxApp> {
             themeMode: _themeMode,
             home: AppRoot(
               settingsStore: w.settingsStore,
+              supportPath: w.supportPath,
               folders: w.folders,
               exchange: exchange,
               storageFactory: w.storageFactory,

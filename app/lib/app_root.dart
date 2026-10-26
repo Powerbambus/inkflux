@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:inkflux_storage/inkflux_storage.dart';
@@ -11,7 +12,11 @@ import 'exchange/file_exchange.dart';
 import 'file_opening.dart';
 import 'l10n/app_localizations.dart';
 import 'library/library_controller.dart';
+import 'nextcloud/nextcloud_service.dart';
+import 'nextcloud/secure_credential_store.dart';
+import 'nextcloud/sync_controller.dart';
 import 'settings/app_settings.dart';
+import 'settings/credential_store.dart';
 import 'settings/folder_service.dart';
 import 'settings/sync_interfaces.dart';
 import 'theme/ink_tokens.dart';
@@ -32,13 +37,19 @@ NoteStorage openLocalFolder(String path) {
 }
 
 class _Session {
-  _Session(this.storage, this.library, this.path);
+  _Session(this.storage, this.library, this.path, {this.sync});
 
   final NoteStorage storage;
   final LibraryController library;
+
+  /// The folder that is open: the notes folder, or the cache of Nextcloud.
   final String path;
 
+  /// The sync of a Nextcloud library; null for a local folder.
+  final SyncController? sync;
+
   Future<void> close() async {
+    sync?.dispose();
     library.dispose();
     await storage.close();
   }
@@ -56,7 +67,9 @@ class AppRoot extends StatefulWidget {
     this.reader = readFileFromDisk,
     this.now,
     this.onSettingsReady,
-    this.services = const StorageServices(),
+    this.services,
+    this.supportPath,
+    this.credentials,
   });
 
   final SettingsStore settingsStore;
@@ -74,16 +87,25 @@ class AppRoot extends StatefulWidget {
   /// Called once the settings are loaded (the app theme depends on them).
   final ValueChanged<SettingsController>? onSettingsReady;
 
-  /// The services behind Nextcloud, cache and the storage switch (stubs by
-  /// default).
-  final StorageServices services;
+  /// The services behind Nextcloud, cache and the storage switch. By default
+  /// the real ones if [supportPath] is given, otherwise the stubs.
+  final StorageServices? services;
+
+  /// The app support directory: the Nextcloud cache lives below it. Without
+  /// it the app has no Nextcloud mode.
+  final String? supportPath;
+
+  /// Where the app password is kept; the platform keystore by default.
+  final CredentialStore? credentials;
 
   @override
   State<AppRoot> createState() => _AppRootState();
 }
 
-class _AppRootState extends State<AppRoot> {
+class _AppRootState extends State<AppRoot> with WidgetsBindingObserver {
   SettingsController? _settings;
+  StorageServices _services = const StorageServices();
+  NextcloudService? _nextcloud;
   _Session? _session;
   String? _unavailablePath;
   bool _booting = true;
@@ -95,6 +117,7 @@ class _AppRootState extends State<AppRoot> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _incomingSub = widget.exchange.incoming.listen(_onIncoming);
     unawaited(_boot());
   }
@@ -126,8 +149,8 @@ class _AppRootState extends State<AppRoot> {
     );
     _settings = settings;
     widget.onSettingsReady?.call(settings);
-    final path = settings.value.localFolderPath;
-    if (settings.value.isConfigured && path != null) await _open(path);
+    _setUpServices(settings);
+    await _openForMode();
     _pendingIncoming ??= await widget.exchange.takeInitialIncoming();
     if (!mounted) return;
     setState(() => _booting = false);
@@ -140,11 +163,70 @@ class _AppRootState extends State<AppRoot> {
     }
   }
 
-  Future<void> _open(String path) async {
+  void _setUpServices(SettingsController settings) {
+    final support = widget.supportPath;
+    if (support != null) {
+      final nextcloud = NextcloudService(
+        settings: settings,
+        credentials: widget.credentials ?? const SecureCredentialStore(),
+        supportPath: support,
+        replaceSession: _replaceSession,
+      );
+      _nextcloud = nextcloud;
+      _services = StorageServices(
+        credentials: nextcloud.credentials,
+        connection: nextcloud,
+        remoteFolders: nextcloud,
+        cache: nextcloud,
+        switcher: nextcloud,
+        conflicts: const PolicyConflictResolver(),
+      );
+    }
+    _services = widget.services ?? _services;
+  }
+
+  /// Opens the library of the saved storage mode, if there is one.
+  Future<void> _openForMode() async {
+    final s = _settings!.value;
+    final nextcloud = _nextcloud;
+    if (s.storageMode == StorageMode.nextcloud && nextcloud != null) {
+      await _open(nextcloud.cachePath, withSync: true);
+      return;
+    }
+    final path = s.localFolderPath;
+    if (s.isConfigured && path != null) await _open(path);
+  }
+
+  /// Closes the library, runs [change] (which may switch the storage mode or
+  /// delete the cache) and opens the library again. Used by the Nextcloud
+  /// services; leaves the settings screen, which belongs to the old library.
+  Future<void> _replaceSession(Future<void> Function() change) async {
+    if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+    final old = _session;
+    _session = null;
+    await old?.close();
+    await change();
+    await _openForMode();
+    if (mounted) setState(() {});
+    _processIncoming();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Send changes when the app goes away, fetch others' when it returns.
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.resumed) {
+      unawaited(_session?.sync?.syncIfAutomatic());
+    }
+  }
+
+  Future<void> _open(String path, {bool withSync = false}) async {
     final old = _session;
     _session = null;
     await old?.close();
     try {
+      // The cache folder is gone after "clear cache".
+      if (withSync) await Directory(path).create(recursive: true);
       final storage = widget.storageFactory(path);
       final library = LibraryController(
         storage: storage,
@@ -152,15 +234,22 @@ class _AppRootState extends State<AppRoot> {
         now: widget.now,
       );
       await library.start();
-      _session = _Session(storage, library, path);
+      final sync = withSync
+          ? (SyncController(service: _nextcloud!, settings: _settings!)
+              ..start())
+          : null;
+      _session = _Session(storage, library, path, sync: sync);
       _unavailablePath = null;
     } on StorageException {
+      _unavailablePath = path;
+    } on FileSystemException {
       _unavailablePath = path;
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_incomingSub?.cancel());
     unawaited(_session?.close());
     _settings?.dispose();
@@ -225,7 +314,7 @@ class _AppRootState extends State<AppRoot> {
           folderPath: session.path,
           folders: widget.folders,
           onChangeFolder: _changeFolder,
-          services: widget.services,
+          services: _services,
         ),
       ),
     );
@@ -245,7 +334,11 @@ class _AppRootState extends State<AppRoot> {
       return LibraryScreen(
         library: session.library,
         onOpenSettings: _openSettings,
-        storageLabel: session.path,
+        sync: session.sync,
+        storageLabel: session.sync == null
+            ? session.path
+            : AppLocalizations.of(context)
+                  .storageNextcloudLabel(_nextcloud!.label),
       );
     }
     final unavailable = _unavailablePath;
@@ -255,6 +348,10 @@ class _AppRootState extends State<AppRoot> {
     return OnboardingScreen(
       onContinue: _continueOnboarding,
       storesInsideApp: widget.folders.storesInsideApp,
+      settings: _nextcloud == null ? null : _settings,
+      services: _nextcloud == null ? null : _services,
+      onContinueNextcloud: () =>
+          _services.switcher.switchTo(StorageMode.nextcloud),
     );
   }
 

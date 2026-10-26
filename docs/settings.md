@@ -39,7 +39,9 @@ Scope is "app" for every table in this section. Keys are the names in
 | `nextcloud.server_url` | string | URL | empty | app | v1 (field and UI only) | Nextcloud server. |
 | `nextcloud.username` | string | text | empty | app | v1 (field and UI only) | Nextcloud user name. |
 | app password | secret | text | none | app | v1 (field and UI only) | **Not in `settings.json`.** Held by the credential store (secure storage). |
-| `nextcloud.base_folder` | string | folder name on the server | `InkFlux` | app | v1 (field and UI only) | Folder on the server below which notes are kept. |
+| `nextcloud.scope` | enum | `root`, `appFolder`, `selected` | `appFolder` | app | v1 | What is kept on the device: the whole Nextcloud, one folder, or chosen folders. See `docs/sync.md`, section 2. |
+| `nextcloud.base_folder` | string | folder path on the server | `InkFlux` | app | v1 | The folder of scope `appFolder`. Blank means `InkFlux`. |
+| `nextcloud.folders` | list of strings | paths on the server | empty | app | v1 | The folders of scope `selected`. |
 | `watch_folder` | bool | `true`, `false` | `true` | app | v1 | Pick up changes made by other programs while the library is open. |
 | `show_pdfs` | bool | `true`, `false` | `true` | app | v1 | List PDF files in the library as plain files. |
 | `paper_colors` | map | note path to `auto`, `light`, `dark` | empty (every note `auto`) | app | v1 | How this app shows the paper of one note (per-note display choice, see section 4). |
@@ -177,7 +179,10 @@ These deliberately live elsewhere.
 
 ## 7. Stubs
 
-Everything below is yours to write. Each stub throws `UnimplementedError`; the
+**Done:** when `AppRoot` gets a `supportPath` (the real app does), the stubs
+below are replaced by the implementations of `docs/sync.md`, section 5. The
+stubs remain the default for tests and for an `AppRoot` without `supportPath`.
+The text below describes the interfaces. Everything below was yours to write. Each stub throws `UnimplementedError`; the
 settings screen catches it and shows "This is not available yet." The services
 are bundled in `StorageServices` (`app/lib/settings/sync_interfaces.dart`) and
 passed to `SettingsScreen` through `AppRoot.services`; pass your own
