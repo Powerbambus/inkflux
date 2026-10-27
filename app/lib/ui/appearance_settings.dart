@@ -40,6 +40,16 @@ class AppearanceSection extends StatelessWidget {
                 (s) => s.copyWith(appearance: s.appearance.copyWith(theme: v)),
               ),
             ),
+            SwitchRow(
+              title: l10n.invertPagesLabel,
+              description: l10n.invertPagesHelp,
+              value: a.invertPagesInDarkMode,
+              onChanged: (v) => settings.update(
+                (s) => s.copyWith(
+                  appearance: s.appearance.copyWith(invertPagesInDarkMode: v),
+                ),
+              ),
+            ),
           ],
         );
       },

@@ -12,6 +12,7 @@ import '../render/asset_renderer.dart';
 import '../render/page_render_cache.dart';
 import '../render/page_renderer.dart';
 import '../render/units.dart';
+import '../theme/page_inversion.dart';
 
 /// Pan and zoom state: the screen position of the document origin and the
 /// zoom (1 = 96 pixels per inch).
@@ -220,6 +221,7 @@ class _DocumentViewportState extends State<DocumentViewport> {
                   unreadableTitle: widget.unreadableTitle,
                   unreadableDetail: widget.unreadableDetail,
                   background: Theme.of(context).colorScheme.surfaceContainer,
+                  invert: invertPagesOf(context),
                 ),
               ),
             ),
@@ -240,6 +242,7 @@ class _ViewportPainter extends CustomPainter {
     required this.unreadableTitle,
     required this.unreadableDetail,
     required this.background,
+    required this.invert,
   }) : super(repaint: Listenable.merge([view, cache]));
 
   final Document document;
@@ -250,6 +253,9 @@ class _ViewportPainter extends CustomPainter {
   final String Function(int) unreadableTitle;
   final String Function(String, String) unreadableDetail;
   final Color background;
+
+  /// Show the page with inverted brightness (dark mode).
+  final bool invert;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -280,12 +286,24 @@ class _ViewportPainter extends CustomPainter {
       final page = document.pages[i];
       final content = page.content;
       if (content != null) {
+        if (invert) {
+          canvas.saveLayer(
+            Rect.fromLTWH(
+              0,
+              0,
+              content.width.toDouble(),
+              content.height.toDouble(),
+            ),
+            Paint()..colorFilter = pageInversionFilter,
+          );
+        }
         paintPage(
           canvas,
           content,
           cache.pictureFor(i),
           1 / (v.zoom * logicalPxPerCoord * devicePixelRatio),
         );
+        if (invert) canvas.restore();
       } else {
         final state = page.state as PageUnreadable;
         paintUnreadablePage(
@@ -305,5 +323,6 @@ class _ViewportPainter extends CustomPainter {
       old.document != document ||
       old.boxes != boxes ||
       old.devicePixelRatio != devicePixelRatio ||
-      old.background != background;
+      old.background != background ||
+      old.invert != invert;
 }

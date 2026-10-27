@@ -309,6 +309,8 @@
   "themeLight": "Hell",
   "themeDark": "Dunkel",
   "themeHelp": "Im dunklen Design werden Oberfläche und Standardpapier dunkel gezeigt.",
+  "invertPagesLabel": "Seiten im dunklen Modus invertieren",
+  "invertPagesHelp": "Im dunklen Modus werden Seiten mit invertierter Helligkeit gezeigt: dunkles Papier, helle Tinte, invertierte Bilder und PDFs. Die Farbtöne bleiben erhalten. Die Notiz selbst wird nicht verändert.",
   "aboutOnfVersion": "Unterstützte ONF-Version {version}",
   "nextcloudFieldsTitle": "Nextcloud-Konto",
   "nextcloudServerUrl": "Serveradresse",

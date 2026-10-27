@@ -195,9 +195,14 @@ class AppearanceSettings {
     this.theme = ThemePreference.system,
     this.language = LanguagePreference.system,
     this.uiScale = 1.0,
+    this.invertPagesInDarkMode = true,
   });
 
   final ThemePreference theme;
+
+  /// In dark mode, show pages (paper, ink, images, imported PDFs) with
+  /// inverted brightness. The note itself is not changed.
+  final bool invertPagesInDarkMode;
 
   /// [later]
   final LanguagePreference language;
@@ -211,16 +216,19 @@ class AppearanceSettings {
     ThemePreference? theme,
     LanguagePreference? language,
     double? uiScale,
+    bool? invertPagesInDarkMode,
   }) => AppearanceSettings(
     theme: theme ?? this.theme,
     language: language ?? this.language,
     uiScale: uiScale ?? this.uiScale,
+    invertPagesInDarkMode: invertPagesInDarkMode ?? this.invertPagesInDarkMode,
   );
 
   Map<String, Object?> toJson() => {
     'theme': theme.name,
     'language': language.name,
     'ui_scale': uiScale,
+    'invert_pages_in_dark_mode': invertPagesInDarkMode,
   };
 
   static AppearanceSettings fromJson(Object? json) {
@@ -234,6 +242,10 @@ class AppearanceSettings {
         d.uiScale,
         uiScaleRange.min,
         uiScaleRange.max,
+      ),
+      invertPagesInDarkMode: _bool(
+        m['invert_pages_in_dark_mode'],
+        d.invertPagesInDarkMode,
       ),
     );
   }

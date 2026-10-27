@@ -17,6 +17,7 @@ import '../theme/ink_tokens.dart';
 import 'tile_cache.dart';
 import '../settings/app_settings.dart';
 import '../settings/settings_scope.dart';
+import '../theme/page_inversion.dart';
 import 'tool_state.dart';
 
 const _gap = 24.0;
@@ -2024,6 +2025,7 @@ class EditorViewportState extends State<EditorViewport>
                 devicePixelRatio: dpr,
                 unreadableTitle: widget.unreadableTitle,
                 unreadableDetail: widget.unreadableDetail,
+                invert: invertPagesOf(context),
                 background: Theme.of(context).colorScheme.surfaceContainer,
                 contentWidth: _contentWidth,
               ),
@@ -2053,6 +2055,7 @@ class _EditorPainter extends CustomPainter {
     required this.unreadableDetail,
     required this.background,
     required this.contentWidth,
+    required this.invert,
   }) : super(repaint: Listenable.merge([view, tiles, live, tools]));
 
   final NoteEditor editor;
@@ -2071,6 +2074,9 @@ class _EditorPainter extends CustomPainter {
   final String Function(String, String) unreadableDetail;
   final Color background;
   final double contentWidth;
+
+  /// Show the page with inverted brightness (dark mode).
+  final bool invert;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2110,6 +2116,14 @@ class _EditorPainter extends CustomPainter {
           ((size.width - v.offset.dx) / v.zoom - left) / logicalPxPerCoord,
           (worldBottom - box.top) / logicalPxPerCoord,
         );
+        // Tiles and the stroke being drawn are inverted together; the
+        // selection and handles are drawn after the layer, in UI colors.
+        if (invert) {
+          canvas.saveLayer(
+            Rect.fromLTWH(0, 0, page.width.toDouble(), page.height.toDouble()),
+            Paint()..colorFilter = pageInversionFilter,
+          );
+        }
         tiles.paintPage(canvas, i, visible, pixelsPerCoord);
         if (stroke != null &&
             stroke.pageIndex == i &&
@@ -2153,6 +2167,7 @@ class _EditorPainter extends CustomPainter {
             canvas.restore();
           }
         }
+        if (invert) canvas.restore();
         _paintSelection(canvas, i, sel, v, left, box.top);
       } else {
         final state = page.unreadable!;
@@ -2377,5 +2392,6 @@ class _EditorPainter extends CustomPainter {
       old.editor != editor ||
       old.boxes != boxes ||
       old.devicePixelRatio != devicePixelRatio ||
-      old.background != background;
+      old.background != background ||
+      old.invert != invert;
 }

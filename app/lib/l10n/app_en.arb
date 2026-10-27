@@ -1566,6 +1566,14 @@
   "@themeHelp": {
     "description": "Hint under the theme setting."
   },
+  "invertPagesLabel": "Invert pages in dark mode",
+  "@invertPagesLabel": {
+    "description": "Name of the setting that inverts pages in dark mode."
+  },
+  "invertPagesHelp": "In dark mode, pages are shown with inverted brightness: dark paper, light ink, inverted images and PDFs. Hues are kept. The note itself is not changed.",
+  "@invertPagesHelp": {
+    "description": "Hint under the invert pages setting."
+  },
   "aboutOnfVersion": "Supported ONF version {version}",
   "@aboutOnfVersion": {
     "description": "Line on the About screen.",

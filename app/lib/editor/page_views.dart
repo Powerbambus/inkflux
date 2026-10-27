@@ -9,6 +9,7 @@ import 'package:inkflux_core/inkflux_core.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/ink_tokens.dart';
 import '../ui/ink_icon.dart';
+import '../theme/page_inversion.dart';
 import 'page_thumbnails.dart';
 
 /// The picture of a page, with a frame; a page that cannot be read shows a
@@ -87,7 +88,11 @@ class PageThumbnail extends StatelessWidget {
                       ),
                     )
                   : CustomPaint(
-                      painter: _ThumbnailPainter(page, thumbnails),
+                      painter: _ThumbnailPainter(
+                        page,
+                        thumbnails,
+                        invertPagesOf(context),
+                      ),
                       size: Size.infinite,
                     ),
             ),
@@ -124,10 +129,12 @@ class PageThumbnail extends StatelessWidget {
 }
 
 class _ThumbnailPainter extends CustomPainter {
-  _ThumbnailPainter(this.page, this.thumbnails) : super(repaint: thumbnails);
+  _ThumbnailPainter(this.page, this.thumbnails, this.invert)
+    : super(repaint: thumbnails);
 
   final EditablePage page;
   final PageThumbnails thumbnails;
+  final bool invert;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -137,13 +144,15 @@ class _ThumbnailPainter extends CustomPainter {
       image,
       Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
       Offset.zero & size,
-      Paint()..filterQuality = FilterQuality.medium,
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..colorFilter = invert ? pageInversionFilter : null,
     );
   }
 
   @override
   bool shouldRepaint(_ThumbnailPainter old) =>
-      old.page != page || old.thumbnails != thumbnails;
+      old.page != page || old.thumbnails != thumbnails || old.invert != invert;
 }
 
 /// The strip of pages at the side of the editor.

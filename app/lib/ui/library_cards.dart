@@ -7,6 +7,7 @@ import 'package:inkflux_storage/inkflux_storage.dart';
 import '../l10n/app_localizations.dart';
 import '../library/library_controller.dart';
 import '../theme/ink_tokens.dart';
+import '../theme/page_inversion.dart';
 import 'common.dart';
 import 'exchange_actions.dart';
 import 'library_actions.dart';
@@ -393,11 +394,19 @@ class NoteCard extends StatelessWidget {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(5),
-                child: Image.memory(
-                  summary!.thumbnail!,
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.medium,
-                  errorBuilder: (_, _, _) => _neutral(t),
+                child: ColorFiltered(
+                  colorFilter: invertPagesOf(context)
+                      ? pageInversionFilter
+                      : const ColorFilter.mode(
+                          Color(0x00000000),
+                          BlendMode.dst,
+                        ),
+                  child: Image.memory(
+                    summary!.thumbnail!,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (_, _, _) => _neutral(t),
+                  ),
                 ),
               ),
             ),
