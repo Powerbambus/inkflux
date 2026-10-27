@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -113,33 +114,8 @@ class PageThumbnails extends ChangeNotifier {
     if (content != null && editor.pages.any((p) => identical(p, page))) {
       final scale = width / content.width;
       final height = (content.height * scale).ceil();
-      final pdfs = [
-        for (final l in page.layers)
-          for (final a in l.assets)
-            if (a.kind == AssetKind.pdf) a,
-      ];
-      if (pdfs.isNotEmpty) {
-        images.requestPdfThumbnails(pdfs, page.id);
-        final have = images.forThumbnails;
-        if (pdfs.any(
-          (a) =>
-              !have.containsKey(a.renderKey) &&
-              !images.failed.contains(a.renderKey),
-        )) {
-          _waitingPdf.add(page);
-        }
-      }
-      final recorder = ui.PictureRecorder();
-      final canvas = ui.Canvas(recorder)..scale(scale);
-      paintEditablePage(
-        canvas,
-        page,
-        images.forThumbnails,
-        strings,
-        pixelInCoord: 1 / scale,
-        failedImages: images.failed,
-      );
-      final picture = recorder.endRecording();
+      final (picture, pdfPending) = _record(page, content, scale);
+      if (pdfPending) _waitingPdf.add(page);
       final image = picture.toImageSync(width, height);
       picture.dispose();
       final old = _thumbs[page];
@@ -149,6 +125,66 @@ class PageThumbnails extends ChangeNotifier {
       notifyListeners();
     }
     _schedule();
+  }
+
+  /// Records [page] drawn at [scale] pixels per coord unit. The second value
+  /// is true if a PDF page under it is not drawn yet (it is asked for).
+  (ui.Picture, bool) _record(
+    EditablePage page,
+    PageContent content,
+    double scale,
+  ) {
+    final pdfs = [
+      for (final l in page.layers)
+        for (final a in l.assets)
+          if (a.kind == AssetKind.pdf) a,
+    ];
+    var pending = false;
+    if (pdfs.isNotEmpty) {
+      images.requestPdfThumbnails(pdfs, page.id);
+      final have = images.forThumbnails;
+      pending = pdfs.any(
+        (a) =>
+            !have.containsKey(a.renderKey) &&
+            !images.failed.contains(a.renderKey),
+      );
+    }
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder)..scale(scale);
+    paintEditablePage(
+      canvas,
+      page,
+      images.forThumbnails,
+      strings,
+      pixelInCoord: 1 / scale,
+      failedImages: images.failed,
+    );
+    return (recorder.endRecording(), pending);
+  }
+
+  /// The picture of [page] as PNG for `thumbnail.png`, its longest side
+  /// [maxSide] pixels (Section 4.3). Null if the page cannot be read or a
+  /// PDF page under it is not drawn yet; it is made on a later save then.
+  Future<Uint8List?> renderPng(EditablePage page, {int maxSide = 256}) async {
+    final content = page.content;
+    if (content == null || _disposed) return null;
+    final scale = maxSide / math.max(content.width, content.height);
+    final w = (content.width * scale).round().clamp(1, maxSide);
+    final h = (content.height * scale).round().clamp(1, maxSide);
+    final (picture, pdfPending) = _record(page, content, scale);
+    if (pdfPending) {
+      picture.dispose();
+      _waitingPdf.add(page);
+      return null;
+    }
+    final image = picture.toImageSync(w, h);
+    picture.dispose();
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      return data?.buffer.asUint8List();
+    } finally {
+      image.dispose();
+    }
   }
 
   final _waitingPdf = Set<EditablePage>.identity();

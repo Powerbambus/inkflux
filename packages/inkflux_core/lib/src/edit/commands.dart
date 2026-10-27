@@ -5,6 +5,7 @@
 library;
 
 import '../elements.dart';
+import '../page.dart';
 import 'editable_page.dart';
 import 'ink_geometry.dart';
 
@@ -593,4 +594,40 @@ final class RenumberLayers extends EditCommand {
     _set(pages[pageIndex], {for (final e in changes.entries) e.value: e.key});
     return [EditChange(pageIndex, _everything)];
   }
+}
+
+/// Gives pages another background (kind, colours, spacing). One step for all
+/// the pages it names.
+final class SetBackground extends EditCommand {
+  const SetBackground(this.changes);
+
+  /// The pages by index, with the background before and after.
+  final Map<int, ({PageBackground before, PageBackground after})> changes;
+
+  @override
+  String get label => 'Background';
+
+  static const _everything = InkBounds(-1e9, -1e9, 1e9, 1e9);
+
+  List<EditChange> _set(
+    List<EditablePage> pages,
+    PageBackground Function(({PageBackground before, PageBackground after}) c)
+    pick,
+  ) {
+    final result = <EditChange>[];
+    for (final e in changes.entries) {
+      final page = pages[e.key];
+      page.content = page.content!.withBackground(pick(e.value));
+      result.add(EditChange(e.key, _everything));
+    }
+    return result;
+  }
+
+  @override
+  List<EditChange> apply(List<EditablePage> pages) =>
+      _set(pages, (c) => c.after);
+
+  @override
+  List<EditChange> revert(List<EditablePage> pages) =>
+      _set(pages, (c) => c.before);
 }

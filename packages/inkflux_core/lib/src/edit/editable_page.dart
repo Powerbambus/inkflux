@@ -90,9 +90,10 @@ final class EditablePage {
   /// `meta.json`.
   Map<String, Object?>? newMeta;
 
-  /// The page as it was loaded: size and background (these do not change),
-  /// or null for an unreadable page.
-  final PageContent? content;
+  /// The page as it was loaded: size and background, or null for an
+  /// unreadable page. Only the background changes (`SetBackground`); the
+  /// layers of this object are the state at load time, use [layers].
+  PageContent? content;
   final ReadOnlyReason? readOnlyReason;
 
   /// Why the page could not be read, for [ReadOnlyReason.unreadable].

@@ -341,8 +341,8 @@ class _WideContent extends StatelessWidget {
           const SliverToBoxAdapter(child: SizedBox(height: 10)),
           SliverGrid.builder(
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 170,
-              mainAxisExtent: 220,
+              maxCrossAxisExtent: 200,
+              mainAxisExtent: 260,
               mainAxisSpacing: 16,
               crossAxisSpacing: 16,
             ),
@@ -806,7 +806,7 @@ class _PhoneLibrary extends StatelessWidget {
                                   gridDelegate:
                                       const SliverGridDelegateWithFixedCrossAxisCount(
                                         crossAxisCount: 2,
-                                        mainAxisExtent: 220,
+                                        mainAxisExtent: 260,
                                         mainAxisSpacing: 16,
                                         crossAxisSpacing: 14,
                                       ),

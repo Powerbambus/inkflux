@@ -38,6 +38,45 @@ final class PageBackground {
 
   /// The `type` string as stored.
   final String? sourceType;
+
+  /// A copy with the given fields replaced. [sourceType] is reset to the
+  /// name of [kind] when the kind changes.
+  PageBackground copyWith({
+    BackgroundKind? kind,
+    InkColor? surfaceColor,
+    InkColor? patternColor,
+    int? spacing,
+  }) => PageBackground(
+    kind: kind ?? this.kind,
+    surfaceColor: surfaceColor ?? this.surfaceColor,
+    patternColor: patternColor ?? this.patternColor,
+    spacing: spacing ?? this.spacing,
+    topMargin: topMargin,
+    lineWidth: lineWidth,
+    sourceType: kind == null || kind == this.kind ? sourceType : kind.name,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is PageBackground &&
+      other.kind == kind &&
+      other.surfaceColor == surfaceColor &&
+      other.patternColor == patternColor &&
+      other.spacing == spacing &&
+      other.topMargin == topMargin &&
+      other.lineWidth == lineWidth &&
+      other.sourceType == sourceType;
+
+  @override
+  int get hashCode => Object.hash(
+    kind,
+    surfaceColor,
+    patternColor,
+    spacing,
+    topMargin,
+    lineWidth,
+    sourceType,
+  );
 }
 
 /// One layer of a page. Layers exist exactly when something refers to them
@@ -76,6 +115,14 @@ final class PageContent {
 
   /// In ascending order of [PageLayer.number].
   final List<PageLayer> layers;
+
+  /// The same page with another background.
+  PageContent withBackground(PageBackground background) => PageContent(
+    width: width,
+    height: height,
+    background: background,
+    layers: layers,
+  );
 }
 
 /// Whether a page could be read (spec Section 12.3.1).

@@ -1285,6 +1285,34 @@
   "@selectionStyleTitle": {
     "description": "Title of the sheet that changes colour and width of the selected ink."
   },
+  "selectionCopy": "Copy",
+  "@selectionCopy": {
+    "description": "Tooltip of the button that copies the selection."
+  },
+  "selectionCut": "Cut",
+  "@selectionCut": {
+    "description": "Tooltip of the button that copies the selection and removes it."
+  },
+  "selectionPaste": "Paste",
+  "@selectionPaste": {
+    "description": "Tooltip and menu entry that puts the copied content on the page in view."
+  },
+  "selectionDuplicate": "Duplicate",
+  "@selectionDuplicate": {
+    "description": "Tooltip of the button that puts a copy of the selection next to it."
+  },
+  "pasteNotPossible": "This page cannot be changed, so nothing can be pasted.",
+  "@pasteNotPossible": {
+    "description": "Message when pasting on a read-only page."
+  },
+  "selectionRotateLeft": "Rotate left by 90 degrees",
+  "@selectionRotateLeft": {
+    "description": "Tooltip of the button that turns the selected ink a quarter turn counterclockwise."
+  },
+  "selectionRotateRight": "Rotate right by 90 degrees",
+  "@selectionRotateRight": {
+    "description": "Tooltip of the button that turns the selected ink a quarter turn clockwise."
+  },
   "selectionClear": "Clear selection",
   "@selectionClear": {
     "description": "Button that ends the selection."
@@ -2048,5 +2076,47 @@
   "layersReadOnly": "This page cannot be changed.",
   "@layersReadOnly": {
     "description": "Shown instead of the layer controls for a read-only page."
+  },
+  "pageSettingsTitle": "Page settings",
+  "@pageSettingsTitle": {
+    "description": "Title of the page settings sheet and its menu entry."
+  },
+  "pageSettingsPaperColor": "Paper color",
+  "@pageSettingsPaperColor": {
+    "description": "Heading of the paper color swatches in the page settings."
+  },
+  "pageSettingsPatternColor": "Pattern color",
+  "@pageSettingsPatternColor": {
+    "description": "Heading of the line or dot color swatches in the page settings."
+  },
+  "pageSettingsSpacing": "Spacing: {mm} mm",
+  "@pageSettingsSpacing": {
+    "description": "Heading of the pattern spacing slider; mm is a number like 7 or 7.5.",
+    "placeholders": {
+      "mm": {
+        "type": "String"
+      }
+    }
+  },
+  "pageSettingsAllPages": "Apply to all pages",
+  "@pageSettingsAllPages": {
+    "description": "Switch: change the background of every page, not only this one."
+  },
+  "pageSettingsApply": "Apply",
+  "@pageSettingsApply": {
+    "description": "Button that changes the background."
+  },
+  "pageSettingsReadOnly": "This page cannot be changed.",
+  "@pageSettingsReadOnly": {
+    "description": "Shown when the page is read-only."
+  },
+  "pageSettingsSwatch": "Color {hex}",
+  "@pageSettingsSwatch": {
+    "description": "Accessibility label of a color swatch.",
+    "placeholders": {
+      "hex": {
+        "type": "String"
+      }
+    }
   }
 }

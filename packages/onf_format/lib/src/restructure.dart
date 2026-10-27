@@ -44,8 +44,8 @@ String _pageId(int n) => 'p${n.toString().padLeft(5, '0')}';
 /// Everything that does not belong to a page is copied as it was: the JSON
 /// keys of the manifest (only `pages` and `modified_at` change), unknown
 /// archive entries, and the assets. The thumbnail is dropped (it shows the old
-/// first page). An asset that only pages which are no longer in the file used
-/// is dropped too: removed content must not stay in the file (Section 7.6). If
+/// first page) unless a new [thumbnail] (a PNG) is given. An asset that only
+/// pages which are no longer in the file used is dropped too: removed content must not stay in the file (Section 7.6). If
 /// a removed page could not be read, its assets are kept, because it is not
 /// known what it used.
 ///
@@ -59,6 +59,7 @@ Uint8List restructureOnf(
   required List<PageSource> pages,
   Map<String, Uint8List> newAssets = const {},
   Set<String> removeAssets = const {},
+  Uint8List? thumbnail,
 }) {
   modifiedAt = DateTime.fromMillisecondsSinceEpoch(
     modifiedAt.millisecondsSinceEpoch,
@@ -194,6 +195,7 @@ Uint8List restructureOnf(
         ..lastModTime = time,
     );
   }
+  if (thumbnail != null) add('thumbnail.png', thumbnail, deflate: false);
   final bytes = Uint8List.fromList(
     ZipEncoder().encode(out, modified: modifiedAt),
   );

@@ -246,6 +246,13 @@
   "selectionDelete": "Auswahl löschen",
   "selectionStyle": "Farbe und Strichstärke",
   "selectionStyleTitle": "Farbe und Strichstärke der Auswahl",
+  "selectionCopy": "Kopieren",
+  "selectionCut": "Ausschneiden",
+  "selectionPaste": "Einfügen",
+  "selectionDuplicate": "Duplizieren",
+  "pasteNotPossible": "Diese Seite lässt sich nicht ändern, deshalb kann nichts eingefügt werden.",
+  "selectionRotateLeft": "Um 90 Grad nach links drehen",
+  "selectionRotateRight": "Um 90 Grad nach rechts drehen",
   "selectionClear": "Auswahl aufheben",
   "toolImage": "Bild",
   "imageNotSupported": "Diese Datei ist kein Bild, das sich hinzufügen lässt.",
@@ -414,5 +421,13 @@
   "layerMoveUp": "Ebene nach oben",
   "layerMoveDown": "Ebene nach unten",
   "layersHint": "Neue Tinte, Texte und Bilder kommen auf die aktive Ebene. Höhere Ebenen liegen über niedrigeren.",
-  "layersReadOnly": "Diese Seite kann nicht geändert werden."
+  "layersReadOnly": "Diese Seite kann nicht geändert werden.",
+  "pageSettingsTitle": "Seiteneinstellungen",
+  "pageSettingsPaperColor": "Papierfarbe",
+  "pageSettingsPatternColor": "Musterfarbe",
+  "pageSettingsSpacing": "Abstand: {mm} mm",
+  "pageSettingsAllPages": "Auf alle Seiten anwenden",
+  "pageSettingsApply": "Übernehmen",
+  "pageSettingsReadOnly": "Diese Seite kann nicht geändert werden.",
+  "pageSettingsSwatch": "Farbe {hex}"
 }

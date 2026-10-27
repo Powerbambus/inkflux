@@ -106,6 +106,7 @@ Uint8List writeOnf(OnfDocument doc) {
 /// - [removals] names entries to leave out.
 /// - [dropThumbnail] removes `thumbnail.png`: after an edit it would show the
 ///   old content, and the thumbnail is optional (Section 4.3).
+/// - [thumbnail] (a PNG) replaces `thumbnail.png`, or adds it.
 ///
 /// The result is read back with the reader's rules. Throws
 /// [OnfFormatException] if [original] is not a readable container, or if the
@@ -118,6 +119,7 @@ Uint8List patchOnf(
   Map<String, Uint8List> additions = const {},
   Set<String> removals = const {},
   bool dropThumbnail = false,
+  Uint8List? thumbnail,
 }) {
   // The format has millisecond precision (Section 6.1.2); a clock may give
   // microseconds.
@@ -142,7 +144,9 @@ Uint8List patchOnf(
       );
       continue;
     }
-    if (dropThumbnail && entry.name == 'thumbnail.png') continue;
+    if ((dropThumbnail || thumbnail != null) && entry.name == 'thumbnail.png') {
+      continue;
+    }
     if (removals.contains(entry.name)) continue;
     final List<int> content;
     if (entry.name == 'manifest.json') {
@@ -178,6 +182,13 @@ Uint8List patchOnf(
     if (present.contains(e.key)) continue;
     archive.add(
       ArchiveFile.bytes(e.key, e.value)
+        ..compression = CompressionType.none
+        ..lastModTime = time,
+    );
+  }
+  if (thumbnail != null) {
+    archive.add(
+      ArchiveFile.bytes('thumbnail.png', thumbnail)
         ..compression = CompressionType.none
         ..lastModTime = time,
     );

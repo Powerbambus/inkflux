@@ -340,8 +340,11 @@ what a writer must do with an existing thumbnail when it changes that page.
 A stale one shows ink the user has since erased, which Section 7.6 forbids
 keeping "in any form"; a missing one is allowed.
 
-- Chosen: every save that changes ink removes `thumbnail.png` (the editor does
-  not generate thumbnails yet).
+- Chosen: a save that changes the first page or the page order writes a new
+  `thumbnail.png` (longest side 256 px, drawn by the app); if none can be
+  drawn (for example a PDF page that is not rendered yet) the old one is
+  removed. A save that changes only other pages keeps the thumbnail. A change
+  of the background counts as a change of the page.
 - Suggested fix: say that a writer that changes the first page MUST update or
   remove the thumbnail, and cite Section 7.6 as the reason.
 
@@ -599,4 +602,21 @@ change order.
 - Suggested fix: add a note to Section 5.6 that a writer may renumber the
   layers of a page, that only the order matters, and that an empty layer
   cannot be stored.
+
+### F47. Direction of tilt and azimuth (Section 7.5.1)
+
+The spec says the azimuth is where "the pen tip points" (0 = top of the page,
+clockwise) and that a positive `tilt_x` means the pen "tilts toward the
+right". A pen's tip is on the page, so "tip points" and "tilts toward" can be
+opposite directions, and the spec does not say how `tilt_x`, `tilt_y` and
+`azimuth` relate when a pen has both.
+
+- Chosen: all three describe the direction the pen leans to (its upper end
+  moves that way). From Flutter's `tilt` and `orientation` the editor stores
+  `tilt_x = atan(tan(tilt) * sin(azimuth))`,
+  `tilt_y = atan(-tan(tilt) * cos(azimuth))`, `azimuth = orientation`. Turning
+  ink turns the azimuth by the same angle and the tilt as a vector.
+- Suggested fix: state which end of the pen the direction is for, and give the
+  formula that ties `tilt_x`/`tilt_y` to the azimuth (or say they are
+  independent measurements).
 

@@ -15,10 +15,12 @@ import '../elements.dart';
 import '../loader.dart';
 import '../notices.dart';
 import '../page.dart';
+import 'clip.dart';
 import 'command_history.dart';
 import 'commands.dart';
 import 'editable_page.dart';
 import 'ink_geometry.dart';
+import 'ink_rotate.dart';
 import 'ink_to_onf.dart';
 import 'stroke_erase.dart';
 import 'text_editing.dart';
@@ -28,6 +30,10 @@ import 'text_editing.dart';
 /// Sections of format warnings that mean the reader skipped or changed
 /// something in `strokes.bin` that a rewrite would lose.
 const _dataLossSections = {'7.2', '10.5.2', '7.4.2', '7.9.3'};
+
+/// `#RRGGBBAA` (Section 6.3.1).
+String _hex(InkColor c) =>
+    '#${[c.red, c.green, c.blue, c.alpha].map((v) => v.toRadixString(16).padLeft(2, '0')).join().toUpperCase()}';
 
 /// The bytes of a new file and what they contain, from
 /// [NoteEditor.prepareSave].
@@ -39,6 +45,8 @@ final class SavePlan {
     required this.layoutRevision,
     required this.structural,
     required this.pageIds,
+    this.thumbnail,
+    this.thumbnailChanged = false,
     this.addedAssets = const {},
     this.removedAssets = const {},
   });
@@ -59,6 +67,12 @@ final class SavePlan {
 
   /// The pages that were written.
   final List<String> pageIds;
+
+  /// The thumbnail the file has now, if this save replaced it.
+  final Uint8List? thumbnail;
+
+  /// This save replaced or removed the thumbnail.
+  final bool thumbnailChanged;
 
   /// Asset files (by archive path) that this file added and dropped.
   final Map<String, Uint8List> addedAssets;
@@ -81,6 +95,7 @@ class NoteEditor {
       pages = _buildPages(document),
       _newerMajor = _isNewerMajor(document.formatVersion),
       history = CommandHistory() {
+    _hasThumbnail = document.thumbnail != null;
     _inArchive = document.assets.keys.toSet();
     _everReferenced = _referencedAssets();
   }
@@ -159,6 +174,16 @@ class NoteEditor {
 
   bool get canUndo => history.canUndo;
   bool get canRedo => history.canRedo;
+
+  bool _hasThumbnail = false;
+
+  /// True if the thumbnail of the file (if it has one) no longer shows the
+  /// first page, or the file has none: the next save should get a new one
+  /// (`prepareSave(thumbnail: …)`).
+  bool get thumbnailStale =>
+      !_hasThumbnail ||
+      _layoutRevision != _savedLayout ||
+      (pages.isNotEmpty && pages.first.revision != pages.first.savedRevision);
 
   /// True if any page has changes that are not saved.
   bool get hasUnsavedChanges =>
@@ -480,6 +505,30 @@ class NoteEditor {
       label: 'Reshape',
     );
     return changed.isEmpty ? null : changed.single as ShapeElement;
+  }
+
+  /// Turns [targets] on [pageIndex] clockwise by [angle] (hundredths of a
+  /// degree) around ([cx], [cy]) and records it for undo as one step; returns
+  /// the turned copies. With [from], each target is turned from the element
+  /// with the same id in [from] instead of from its current state, so that a
+  /// drag does not add up rounding errors. Pen tilt and azimuth turn with the
+  /// ink. Within a group, turning the same elements again merges into the
+  /// step before it.
+  List<Ink> rotateInk(
+    int pageIndex,
+    Iterable<Ink> targets,
+    int angle,
+    double cx,
+    double cy, {
+    Iterable<Ink>? from,
+  }) {
+    final origin = {for (final i in from ?? const <Ink>[]) i.id: i};
+    return changeInk(
+      pageIndex,
+      targets,
+      (ink) => (origin[ink.id] ?? ink).rotated(angle, cx, cy),
+      label: 'Rotate',
+    );
   }
 
   /// Puts the result of [change] in place of each of [targets] on
@@ -881,6 +930,99 @@ class NoteEditor {
     ];
   }
 
+  // --- copy and paste ------------------------------------------------------
+
+  /// What is copied of [ink], [assets] and [texts] of [pageIndex], in the
+  /// drawing order of the page. Elements that are not on the page are
+  /// ignored. Null if nothing is left.
+  SelectionClip? copyClip(
+    int pageIndex, {
+    Iterable<Ink> ink = const [],
+    Iterable<AssetElement> assets = const [],
+    Iterable<TextElement> texts = const [],
+  }) {
+    final wantInk = Set<Ink>.identity()..addAll(ink);
+    final wantAssets = Set<AssetElement>.identity()..addAll(assets);
+    final wantTexts = Set<TextElement>.identity()..addAll(texts);
+    final page = pages[pageIndex];
+    final i = [
+      for (final l in page.layers)
+        for (final e in l.ink)
+          if (wantInk.contains(e)) e,
+    ];
+    final a = [
+      for (final l in page.layers)
+        for (final e in l.assets)
+          if (wantAssets.contains(e)) e,
+    ];
+    final t = [
+      for (final l in page.layers)
+        for (final e in l.texts)
+          if (wantTexts.contains(e)) e,
+    ];
+    InkBounds? bounds = boundsOfAll(i);
+    for (final e in a) {
+      bounds = bounds == null ? e.bounds : bounds.union(e.bounds);
+    }
+    for (final e in t) {
+      bounds = bounds == null ? e.bounds : bounds.union(e.bounds);
+    }
+    if (bounds == null) return null;
+    return SelectionClip(ink: i, assets: a, texts: t, bounds: bounds);
+  }
+
+  /// Puts a copy of [clip] on the active layer of [pageIndex], moved by
+  /// ([dx], [dy]) coord units, as one undo step. The copies have new ids. If
+  /// the clip fits on the page, the move is shortened so that it stays on it.
+  /// The pictures of the clip must belong to this note (the same file).
+  Pasted pasteClip(
+    int pageIndex,
+    SelectionClip clip, {
+    int dx = 0,
+    int dy = 0,
+  }) {
+    _checkEditable(pageIndex);
+    final page = pages[pageIndex];
+    final b = clip.bounds;
+    int fit(int d, double lo, double hi, int size) {
+      if (hi - lo > size) return d;
+      return d.clamp((-lo).ceil(), (size - hi).floor());
+    }
+
+    dx = fit(dx, b.left, b.right, page.width);
+    dy = fit(dy, b.top, b.bottom, page.height);
+    final ink = <Ink>[];
+    final assets = <AssetElement>[];
+    final texts = <TextElement>[];
+    final ownGroup = _group == null;
+    if (ownGroup) beginGroup('Paste');
+    try {
+      for (final e in clip.ink) {
+        final copy = inkWithId(e.translated(dx, dy), page.nextInkId());
+        addInk(pageIndex, copy);
+        ink.add(copy);
+      }
+      for (final a in clip.assets) {
+        final copy = assetCopy(a, page.nextAssetId(), a.x + dx, a.y + dy);
+        _everReferenced.add(copy.assetPath);
+        final command = AddAsset(pageIndex, page.activeLayerNumber, copy);
+        _emit(command.apply(pages));
+        _record(command);
+        assets.add(copy);
+      }
+      for (final t in clip.texts) {
+        final copy = textCopy(t, page.nextTextId(), t.x + dx, t.y + dy);
+        final command = AddText(pageIndex, page.activeLayerNumber, copy);
+        _emit(command.apply(pages));
+        _record(command);
+        texts.add(copy);
+      }
+    } finally {
+      if (ownGroup) endGroup();
+    }
+    return Pasted(ink, assets, texts);
+  }
+
   // --- texts ---------------------------------------------------------------
 
   /// Puts a new text object on the top layer of [pageIndex], above the texts
@@ -1101,8 +1243,7 @@ class NoteEditor {
         if (t is Map && t['id'] is String)
           t['id'] as String: Map<String, Object?>.from(t),
     };
-    String hex(InkColor c) =>
-        '#${[c.red, c.green, c.blue, c.alpha].map((v) => v.toRadixString(16).padLeft(2, '0')).join().toUpperCase()}';
+    const hex = _hex;
     final result = <Map<String, Object?>>[];
     for (final layer in page.layers) {
       for (final t in layer.texts) {
@@ -1169,11 +1310,94 @@ class NoteEditor {
     if (meta == null) return null;
     final assets = _assetsJson(page, meta);
     final texts = _textsJson(page, meta);
+    final background = _backgroundJson(page, meta);
     if (jsonEncode(assets) == jsonEncode(meta['assets']) &&
-        _canonical(texts) == _canonical(meta['text_objects'])) {
+        _canonical(texts) == _canonical(meta['text_objects']) &&
+        identical(background, meta['background'])) {
       return null;
     }
-    return {...meta, 'assets': assets, 'text_objects': texts};
+    return {
+      ...meta,
+      'assets': assets,
+      'text_objects': texts,
+      'background': background,
+    };
+  }
+
+  /// The `background` object of [page]'s `meta.json`: the one in [meta]
+  /// itself if the editor did not change the background, else a new one
+  /// that keeps the keys of the old one that the spec does not define.
+  Object? _backgroundJson(EditablePage page, Map<String, Object?>? meta) {
+    final bg = page.content?.background;
+    final old = meta?['background'];
+    if (bg == null) return old;
+    final type = bg.kind == BackgroundKind.blank && bg.sourceType != null
+        ? bg.sourceType!
+        : bg.kind.name;
+    final patterned = bg.kind != BackgroundKind.blank;
+    final generated = <String, Object?>{
+      'type': type,
+      'color': _hex(bg.surfaceColor),
+      if (patterned) ...{
+        if (bg.patternColor != null) 'foreground_color': _hex(bg.patternColor!),
+        if (bg.spacing != null) 'spacing': bg.spacing,
+        if (bg.topMargin != 0 || (old is Map && old.containsKey('top_margin')))
+          'top_margin': bg.topMargin,
+        if (bg.lineWidth != null) 'line_width': bg.lineWidth,
+      },
+    };
+    if (old is Map<String, Object?> &&
+        generated.entries.every(
+          (e) => _canonical(old[e.key]) == _canonical(e.value),
+        ) &&
+        (!patterned ||
+            generated.containsKey('line_width') ||
+            !old.containsKey('line_width'))) {
+      return old;
+    }
+    final base = old is Map<String, Object?>
+        ? Map<String, Object?>.of(old)
+        : <String, Object?>{};
+    if (!patterned) {
+      base.removeWhere(
+        (k, _) => const {
+          'foreground_color',
+          'spacing',
+          'top_margin',
+          'line_width',
+        }.contains(k),
+      );
+    }
+    return {...base, ...generated};
+  }
+
+  /// Gives the pages [pageIndexes] the background [background] as one undo
+  /// step. Returns false if none of them changes.
+  ///
+  /// A ruled, grid or dotted background needs a pattern colour and a
+  /// positive spacing (Section 6.3.1).
+  bool setBackground(Iterable<int> pageIndexes, PageBackground background) {
+    if (background.kind != BackgroundKind.blank &&
+        (background.patternColor == null || (background.spacing ?? 0) < 1)) {
+      throw ArgumentError.value(
+        background,
+        'background',
+        'needs a pattern colour and a spacing',
+      );
+    }
+    final changes = <int, ({PageBackground before, PageBackground after})>{};
+    for (final i in pageIndexes.toSet().toList()..sort()) {
+      _checkEditable(i);
+      final before = pages[i].content!.background;
+      if (before != background) {
+        changes[i] = (before: before, after: background);
+      }
+    }
+    if (changes.isEmpty) return false;
+    final command = SetBackground(changes);
+    _emit(command.apply(pages));
+    _record(command);
+    return true;
   }
 
   // --- pages ---------------------------------------------------------------
@@ -1322,8 +1546,9 @@ class NoteEditor {
   ///
   /// Throws [OnfFormatException] if the result would not be a valid file;
   /// then nothing is written.
-  SavePlan? prepareSave({DateTime? now}) {
+  SavePlan? prepareSave({DateTime? now, Uint8List? thumbnail}) {
     if (!hasUnsavedChanges) return null;
+    final dropThumbnail = thumbnailStale;
     final time = (now ?? DateTime.now()).toUtc();
     final revisions = Map<EditablePage, int>.identity();
     for (final p in pages) {
@@ -1357,6 +1582,7 @@ class NoteEditor {
                 ...p.newMeta!,
                 'assets': _assetsJson(p, p.newMeta),
                 'text_objects': _textsJson(p, p.newMeta),
+                'background': _backgroundJson(p, p.newMeta),
               },
               strokes: encodePageStrokes(p),
             ),
@@ -1381,6 +1607,7 @@ class NoteEditor {
         pages: sources,
         newAssets: added,
         removeAssets: removed,
+        thumbnail: thumbnail,
       );
     } else {
       final replacements = <String, Uint8List>{};
@@ -1402,8 +1629,10 @@ class NoteEditor {
         additions: added,
         removals: removed,
         // SPEC-AMBIGUITY: the spec does not say what a writer does with the
-        // thumbnail of a page it changed (SPEC-FINDINGS F30). It is removed.
-        dropThumbnail: true,
+        // thumbnail of a page it changed (SPEC-FINDINGS F30). It is replaced
+        // by [thumbnail], or removed if there is none.
+        dropThumbnail: dropThumbnail,
+        thumbnail: thumbnail,
       );
     }
     return SavePlan(
@@ -1412,6 +1641,8 @@ class NoteEditor {
       pages: List.of(pages),
       layoutRevision: _layoutRevision,
       structural: structural,
+      thumbnail: dropThumbnail ? thumbnail : null,
+      thumbnailChanged: dropThumbnail,
       pageIds: ids,
       addedAssets: added,
       removedAssets: removed,
@@ -1423,6 +1654,7 @@ class NoteEditor {
   void markSaved(SavePlan plan) {
     _bytes = plan.bytes;
     _savedLayout = plan.layoutRevision;
+    if (plan.thumbnailChanged) _hasThumbnail = plan.thumbnail != null;
     _inArchive = {..._inArchive, ...plan.addedAssets.keys}
       ..removeAll(plan.removedAssets);
     for (var i = 0; i < plan.pages.length; i++) {

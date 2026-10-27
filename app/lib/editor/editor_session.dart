@@ -52,6 +52,10 @@ class EditorSession extends ChangeNotifier {
   final Duration autosaveDelay;
   final DateTime Function() _clock;
 
+  /// Makes the PNG for the thumbnail of the file (the first page), or null if
+  /// it cannot be made. Set by the screen, which can draw the pages.
+  Future<Uint8List?> Function()? thumbnailMaker;
+
   StoragePath _path;
   VersionToken _token;
   SaveState _state = SaveState.saved;
@@ -101,12 +105,27 @@ class EditorSession extends ChangeNotifier {
     return _running = _saveLoop().whenComplete(() => _running = null);
   }
 
+  /// A new thumbnail if the file needs one and it can be drawn.
+  Future<Uint8List?> _thumbnail() async {
+    final make = thumbnailMaker;
+    if (make == null || !editor.hasUnsavedChanges || !editor.thumbnailStale) {
+      return null;
+    }
+    try {
+      return await make();
+    } on Object {
+      // The thumbnail is optional (Section 4.3); the note is saved without.
+      return null;
+    }
+  }
+
   Future<void> _saveLoop() async {
     do {
       _again = false;
       final SavePlan? plan;
+      final thumbnail = await _thumbnail();
       try {
-        plan = editor.prepareSave(now: _clock());
+        plan = editor.prepareSave(now: _clock(), thumbnail: thumbnail);
       } on OnfFormatException catch (e) {
         // Nothing is written: the file stays as it was.
         _error = e;
@@ -147,7 +166,10 @@ class EditorSession extends ChangeNotifier {
   /// `Name (conflict …).onf`) and continues editing that copy. The file that
   /// the other program changed is not touched.
   Future<StoragePath> saveAsCopy() async {
-    final plan = editor.prepareSave(now: _clock());
+    final plan = editor.prepareSave(
+      now: _clock(),
+      thumbnail: await _thumbnail(),
+    );
     final bytes = plan?.bytes ?? editor.currentBytes;
     final folder = _path.parent ?? StoragePath.root;
     final name = uniqueName(
@@ -196,7 +218,10 @@ class EditorSession extends ChangeNotifier {
   /// Replaces the file with the user's version, discarding what the other
   /// program wrote. Ask the user first.
   Future<void> overwrite() async {
-    final plan = editor.prepareSave(now: _clock());
+    final plan = editor.prepareSave(
+      now: _clock(),
+      thumbnail: await _thumbnail(),
+    );
     final bytes = plan?.bytes ?? editor.currentBytes;
     final token = await storage.write(
       _path,

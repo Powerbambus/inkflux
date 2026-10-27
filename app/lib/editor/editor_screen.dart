@@ -32,6 +32,7 @@ import '../settings/settings_scope.dart';
 import 'editor_toolbar.dart';
 import 'selection_style.dart';
 import 'editor_viewport.dart';
+import 'page_settings_sheet.dart';
 import 'page_thumbnails.dart';
 import 'layers_sheet.dart';
 import 'page_views.dart';
@@ -50,6 +51,7 @@ class EditorScreen extends StatefulWidget {
     required this.path,
     required this.token,
     this.autosaveDelay,
+    this.writeThumbnail = true,
   });
 
   final Document document;
@@ -62,6 +64,10 @@ class EditorScreen extends StatefulWidget {
 
   /// Overrides the autosave delay of the settings; tests use it.
   final Duration? autosaveDelay;
+
+  /// Whether a save puts a `thumbnail.png` in the file. Tests turn it off:
+  /// encoding the picture does not finish inside their fake clock.
+  final bool writeThumbnail;
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -161,6 +167,12 @@ class _EditorScreenState extends State<EditorScreen>
       images: images,
       strings: _tiles!.strings,
     );
+    if (widget.writeThumbnail) {
+      _session.thumbnailMaker = () async {
+        final pages = _editor.pages;
+        return pages.isEmpty ? null : _thumbnails?.renderPng(pages.first);
+      };
+    }
     _notices.addAll(FontResolver().substitutionNotices(widget.document));
     unawaited(_decodeImages(images));
   }
@@ -393,6 +405,63 @@ class _EditorScreenState extends State<EditorScreen>
   Future<void> _openPenSettings(EditorTool tool) =>
       showPenSettings(context, _tools, tool);
 
+  /// The last copy or cut, for pasting on any page of this note. Pictures in
+  /// it are placements of files of this note, so it is kept with the note.
+  SelectionClip? _clip;
+
+  /// The page the copy came from (null after a cut), and how often it was
+  /// pasted on each page: a paste on the page it came from, or a second one,
+  /// is moved aside so that the copy does not hide the original.
+  EditablePage? _clipSource;
+  final _pasteCounts = Map<EditablePage, int>.identity();
+
+  void _setClip(SelectionClip? clip, {required bool cut, required int page}) {
+    if (clip == null) return;
+    setState(() {
+      _clip = clip;
+      _clipSource = cut ? null : _editor.pages[page];
+      _pasteCounts.clear();
+    });
+  }
+
+  void _copySelection() {
+    final viewport = _viewport.currentState;
+    if (viewport == null || _edit != null) return;
+    final page = viewport.selectionPage;
+    _setClip(viewport.copySelection(), cut: false, page: page);
+  }
+
+  void _cutSelection() {
+    final viewport = _viewport.currentState;
+    if (viewport == null || _edit != null) return;
+    final page = viewport.selectionPage;
+    if (page >= 0 && !_editor.pages[page].isEditable) return;
+    _setClip(viewport.cutSelection(), cut: true, page: page);
+  }
+
+  void _duplicateSelection() {
+    if (_edit != null) return;
+    final viewport = _viewport.currentState;
+    final page = viewport?.selectionPage ?? -1;
+    if (page < 0 || !_editor.pages[page].isEditable) return;
+    viewport!.duplicateSelection();
+  }
+
+  void _pasteClip() {
+    final clip = _clip;
+    final viewport = _viewport.currentState;
+    if (clip == null || viewport == null || _edit != null) return;
+    final l10n = AppLocalizations.of(context);
+    final at = _currentIndex;
+    final page = _editor.pages[at];
+    if (!page.isEditable) return _tell(l10n.pasteNotPossible);
+    final done = _pasteCounts[page] ?? 0;
+    final steps = done + (identical(page, _clipSource) ? 1 : 0);
+    _pasteCounts[page] = done + 1;
+    _tools.tool = EditorTool.select;
+    viewport.pasteClip(clip, at, dx: steps * 1000, dy: steps * 1000);
+  }
+
   /// 0-based index of the page in view.
   int get _currentIndex =>
       (_currentPage.value - 1).clamp(0, _editor.pages.length - 1);
@@ -415,6 +484,11 @@ class _EditorScreenState extends State<EditorScreen>
 
   void _openLayers() =>
       unawaited(showLayersSheet(context, _editor, _currentIndex));
+
+  void _openPageSettings() {
+    _finishEdit();
+    unawaited(showPageSettingsSheet(context, _editor, _currentIndex));
+  }
 
   void _addPage() {
     final l10n = AppLocalizations.of(context);
@@ -1105,6 +1179,48 @@ class _EditorScreenState extends State<EditorScreen>
                         viewport?.sendToBack,
                       ),
                     ],
+                    button(
+                      'selection-copy',
+                      l10n.selectionCopy,
+                      InkIcons.duplicate,
+                      _copySelection,
+                    ),
+                    button(
+                      'selection-cut',
+                      l10n.selectionCut,
+                      InkIcons.cut,
+                      _cutSelection,
+                    ),
+                    button(
+                      'selection-paste',
+                      l10n.selectionPaste,
+                      InkIcons.paste,
+                      _clip == null ? null : _pasteClip,
+                    ),
+                    button(
+                      'selection-duplicate',
+                      l10n.selectionDuplicate,
+                      InkIcons.duplicateSelection,
+                      _duplicateSelection,
+                    ),
+                    if (info.rotatable) ...[
+                      button(
+                        'selection-rotate-left',
+                        l10n.selectionRotateLeft,
+                        InkIcons.rotateLeft,
+                        viewport == null
+                            ? null
+                            : () => viewport.rotateSelection(-9000),
+                      ),
+                      button(
+                        'selection-rotate-right',
+                        l10n.selectionRotateRight,
+                        InkIcons.rotateRight,
+                        viewport == null
+                            ? null
+                            : () => viewport.rotateSelection(9000),
+                      ),
+                    ],
                     if (info.ink)
                       button(
                         'selection-style',
@@ -1301,6 +1417,14 @@ class _EditorScreenState extends State<EditorScreen>
             shift: true,
           ): _redo,
           const SingleActivator(LogicalKeyboardKey.keyY, control: true): _redo,
+          const SingleActivator(LogicalKeyboardKey.keyC, control: true):
+              _copySelection,
+          const SingleActivator(LogicalKeyboardKey.keyX, control: true):
+              _cutSelection,
+          const SingleActivator(LogicalKeyboardKey.keyV, control: true):
+              _pasteClip,
+          const SingleActivator(LogicalKeyboardKey.keyD, control: true):
+              _duplicateSelection,
           const SingleActivator(LogicalKeyboardKey.delete): () {
             if (_edit == null) _viewport.currentState?.deleteSelection();
           },
@@ -1399,6 +1523,8 @@ class _EditorScreenState extends State<EditorScreen>
                               _addPage();
                             case 'duplicate':
                               _duplicatePage();
+                            case 'paste':
+                              _pasteClip();
                             case 'pdf':
                               unawaited(_insertPdf());
                             case 'export-pdf':
@@ -1407,6 +1533,8 @@ class _EditorScreenState extends State<EditorScreen>
                               _setFullscreen(true);
                             case 'layers':
                               _openLayers();
+                            case 'page-settings':
+                              _openPageSettings();
                             case 'delete':
                               unawaited(_deletePage());
                             case 'all':
@@ -1428,6 +1556,15 @@ class _EditorScreenState extends State<EditorScreen>
                             child: _MenuRow(InkIcons.plus, l10n.addPage),
                           ),
                           PopupMenuItem(
+                            key: const Key('menu-paste'),
+                            value: 'paste',
+                            enabled: _clip != null,
+                            child: _MenuRow(
+                              InkIcons.paste,
+                              l10n.selectionPaste,
+                            ),
+                          ),
+                          PopupMenuItem(
                             key: const Key('menu-fullscreen'),
                             value: 'fullscreen',
                             child: _MenuRow(
@@ -1439,6 +1576,14 @@ class _EditorScreenState extends State<EditorScreen>
                             key: const Key('menu-layers'),
                             value: 'layers',
                             child: _MenuRow(InkIcons.layers, l10n.layersTitle),
+                          ),
+                          PopupMenuItem(
+                            key: const Key('menu-page-settings'),
+                            value: 'page-settings',
+                            child: _MenuRow(
+                              InkIcons.pages,
+                              l10n.pageSettingsTitle,
+                            ),
                           ),
                           PopupMenuItem(
                             key: const Key('menu-insert-pdf'),

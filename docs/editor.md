@@ -282,8 +282,52 @@ not done) or about a note with many large images.
 
 - Partial erasing (Section 7.6.1), selection, shapes, text, images, page
   templates when adding a page, dragging pages in the overview.
-- Thumbnails (removed on every save that changes ink).
-- Pen tilt and hover; the width does not depend on tilt.
+- Thumbnails of PDF files that are not notes (notes get one on save).
+- Pen hover. The tilt and azimuth of a stylus are recorded in strokes (F47)
+  but the width does not depend on them.
 - Palm rejection beyond "finger does not draw".
 - Watching the open file for changes by other programs; a conflict is found
   when saving.
+
+## Page settings and thumbnails
+
+- Menu "Page settings": kind (blank, ruled, grid, dots), paper color, pattern
+  color and spacing, for this page or all pages, as one undo step
+  (`NoteEditor.setBackground`). Unknown keys of the `background` object stay;
+  a blank background drops the pattern keys. Page size is not changed.
+- A save writes `thumbnail.png` (first page, 256 px) when the first page or
+  the page order changed or the file has none. The editor screen draws it
+  (`PageThumbnails.renderPng`); the library shows it on the file cards.
+
+## Rotating ink
+
+A selection of ink only (no pictures or text boxes, which cannot be turned)
+shows a round handle above its top edge. Dragging it turns the ink around the
+middle of the selection to any angle (with Shift held, in steps of 15
+degrees); the selection
+bar has buttons for quarter turns. One undo step per turn
+(`NoteEditor.rotateInk`). Ellipses and rectangles get a new `rotation` (Section
+7.9.6); strokes, lines and triangles get new points. The tilt and azimuth of
+stroke samples turn with the stroke.
+
+
+## Copy, cut, paste, duplicate
+
+The selection bar (ink, pictures and text boxes alike) has Copy, Cut, Paste
+and Duplicate; the keys are Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D, and the page
+menu has Paste. The copy (`NoteEditor.copyClip`) holds the elements in the
+drawing order of their page and is kept with the open note, so it can be
+pasted on any page of it, also after the page it came from changed or was
+deleted. A paste goes to the page in view, on its active layer, with new ids,
+and is selected afterwards (`NoteEditor.pasteClip`, one undo step). It keeps
+the position of the copy, except on the page the copy came from and for a
+second paste on the same page: those move by 10 mm each time, so the copy does
+not hide the original. A paste is moved back onto the page if it would
+stick out and it fits. Duplicate is copy and paste on the same page in one
+step. Pictures are placements of files of the note, so the copy is not meant
+for another note, and it does not use the system clipboard.
+
+Dragging a selection over another page shows a frame there; letting go moves
+the selection to that page (a copy there, the original removed, one undo step
+with the drag), keeping the grip point under the pen. A page that cannot be
+changed is not a target.

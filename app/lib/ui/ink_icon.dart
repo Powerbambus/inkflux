@@ -78,6 +78,17 @@ abstract final class InkIcons {
     _rr(8, 8, 12, 12, 2),
     'M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2',
   ]);
+  static final duplicateSelection = InkIconData([
+    _rr(4, 4, 11, 11, 2),
+    _rr(9, 9, 11, 11, 2),
+  ]);
+  static const cut = InkIconData([
+    'M9 6a3 3 0 11-6 0 3 3 0 016 0',
+    'M9 18a3 3 0 11-6 0 3 3 0 016 0',
+    'M8.5 7.5L20 19',
+    'M8.5 16.5L20 5',
+  ]);
+  static final paste = InkIconData([_rr(5, 4, 14, 17, 2), _rr(9, 2, 6, 4, 1)]);
   static const trash = InkIconData([
     'M4 7h16',
     'M10 11v6M14 11v6',
@@ -141,6 +152,8 @@ abstract final class InkIcons {
     _rr(4, 4, 12, 12, 2),
     'M9 20h9a2 2 0 002-2V9',
   ]);
+  static const rotateLeft = InkIconData(['M4 12a8 8 0 108-8', 'M4 5v5h5']);
+  static const rotateRight = InkIconData(['M20 12a8 8 0 11-8-8', 'M20 5v5h-5']);
   static const resetCrop = InkIconData(['M4 12a8 8 0 108-8', 'M4 5v5h5']);
   static final brokenPage = InkIconData([
     _rr(5, 3.5, 14, 17, 2),

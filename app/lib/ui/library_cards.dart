@@ -374,30 +374,43 @@ class NoteCard extends StatelessWidget {
     Widget preview(NoteSummary? summary) => Stack(
       fit: StackFit.expand,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: t.paper,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: t.border),
-            boxShadow: [
-              BoxShadow(
-                color: t.shadow,
-                blurRadius: 3,
-                offset: const Offset(0, 1),
+        // The whole first page, not a crop: the page keeps its shape and
+        // sits in the middle of the preview area.
+        if (summary?.thumbnail != null)
+          Center(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: t.paper,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: t.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: t.shadow,
+                    blurRadius: 3,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
               ),
-            ],
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(5),
+                child: Image.memory(
+                  summary!.thumbnail!,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, _, _) => _neutral(t),
+                ),
+              ),
+            ),
+          )
+        else
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: t.paper,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: t.border),
+            ),
+            child: _neutral(t),
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(11),
-            child: summary?.thumbnail != null
-                ? Image.memory(
-                    summary!.thumbnail!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => _neutral(t),
-                  )
-                : _neutral(t),
-          ),
-        ),
         if (isPdf)
           Positioned(
             top: 8,
@@ -442,7 +455,7 @@ class NoteCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              height: 150,
+              height: 190,
               child: isPdf
                   ? preview(null)
                   : FutureBuilder<NoteSummary?>(

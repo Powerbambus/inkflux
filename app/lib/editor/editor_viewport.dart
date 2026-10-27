@@ -104,6 +104,7 @@ class SelectionInfo {
     this.cropped = false,
     this.text = false,
     this.ink = false,
+    this.rotatable = false,
     this.color,
     this.width,
     this.highlighterOnly = false,
@@ -111,6 +112,9 @@ class SelectionInfo {
 
   /// The selection holds ink, whose colour and width can be changed.
   final bool ink;
+
+  /// The selection is ink only, so it can be turned.
+  final bool rotatable;
 
   /// The colour and the width of the selected ink, if they are all the same.
   final InkColor? color;
@@ -145,6 +149,7 @@ class SelectionInfo {
       other.cropped == cropped &&
       other.text == text &&
       other.ink == ink &&
+      other.rotatable == rotatable &&
       other.color == color &&
       other.width == width &&
       other.highlighterOnly == highlighterOnly;
@@ -157,6 +162,7 @@ class SelectionInfo {
     cropped,
     text,
     ink,
+    rotatable,
     color,
     width,
     highlighterOnly,
@@ -197,6 +203,9 @@ class _SelectionView {
     required this.bounds,
     required this.handles,
     required this.shapeHandles,
+    required this.rotateHandle,
+    required this.dropPage,
+    required this.dropBounds,
     required this.cropping,
     required this.lassoPage,
     required this.lasso,
@@ -214,6 +223,13 @@ class _SelectionView {
 
   /// The handles of a single selected shape, in page positions.
   final List<(double, double)>? shapeHandles;
+
+  /// The page a dragged selection would land on, and the frame it would fill.
+  final int dropPage;
+  final InkBounds? dropBounds;
+
+  /// The handle that turns selected ink, in page positions.
+  final Offset? rotateHandle;
   final bool cropping;
   final int lassoPage;
   final List<Offset>? lasso;
@@ -357,10 +373,23 @@ class EditorViewportState extends State<EditorViewport>
   int _lassoPage = -1;
   Offset _lassoStartScreen = Offset.zero;
   bool _moving = false;
+
+  /// The rotate handle of the selected ink is being dragged: the ink as it
+  /// was, the point it turns around and the direction of the pointer from
+  /// that point at the start.
+  bool _rotating = false;
+  List<Ink> _rotStart = const [];
+  Offset _rotCenter = Offset.zero;
+  double _rotFrom = 0;
   Offset _moveStart = Offset.zero;
   Offset _shapeGrab = Offset.zero;
   bool _restyling = false;
   InkBounds? _moveBounds;
+
+  /// A moved selection is dragged over another page: the page, and where the
+  /// selection would land there (page positions). Letting go moves it there.
+  int _dropPage = -1;
+  InkBounds? _dropBounds;
   int _movedX = 0;
   int _movedY = 0;
 
@@ -447,7 +476,13 @@ class EditorViewportState extends State<EditorViewport>
   /// An edit that the selection did not make (undo, a stroke): ink and
   /// images that are not on the page any more cannot stay selected.
   void _onEdit(EditChange change) {
-    if (_moving || _restyling || _handle != null || !_hasSelection) return;
+    if (_moving ||
+        _rotating ||
+        _restyling ||
+        _handle != null ||
+        !_hasSelection) {
+      return;
+    }
     if (change.pageIndex != _selectionPage) return;
     final page = widget.editor.pages[_selectionPage];
     final ink = Set<Ink>.identity()..addAll(page.allInk);
@@ -476,6 +511,11 @@ class EditorViewportState extends State<EditorViewport>
 
   bool get _singleText =>
       _selection.isEmpty && _selAssets.isEmpty && _selTexts.length == 1;
+
+  /// Only ink is selected: it can be turned (a picture and a text box
+  /// cannot, Sections 8 and 9).
+  bool get _inkOnly =>
+      _selection.isNotEmpty && _selAssets.isEmpty && _selTexts.isEmpty;
 
   bool get _singleShape =>
       _selection.length == 1 &&
@@ -514,6 +554,7 @@ class EditorViewportState extends State<EditorViewport>
       cropping: _cropping,
       cropped: _singleImage && _selAssets.first.crop != null,
       ink: _selection.isNotEmpty,
+      rotatable: _inkOnly,
       color:
           _selection.isNotEmpty &&
               _selection.every((i) => i.color == _selection.first.color)
@@ -593,6 +634,67 @@ class EditorViewportState extends State<EditorViewport>
     }
     widget.editor.endGroup();
     clearSelection();
+  }
+
+  /// Turns the selected ink by [angle] (hundredths of a degree, clockwise)
+  /// around the middle of the selection, as one undo step.
+  void rotateSelection(int angle) {
+    if (!_inkOnly) return;
+    final b = boundsOfAll(_selection)!;
+    widget.editor.beginGroup('Rotate');
+    _selection = widget.editor.rotateInk(
+      _selectionPage,
+      _selection,
+      angle,
+      (b.left + b.right) / 2,
+      (b.top + b.bottom) / 2,
+    );
+    widget.editor.endGroup();
+    _publish();
+    _live.bump();
+  }
+
+  /// Where the rotate handle of the selected ink is, in page positions: above
+  /// the middle of the top edge of the selection.
+  Offset? get _rotateHandle {
+    if (_selectionPage < 0 || !_inkOnly) return null;
+    final b = boundsOfAll(_selection)!;
+    return Offset(
+      (b.left + b.right) / 2,
+      b.top - 28 / (_view.value.zoom * logicalPxPerCoord),
+    );
+  }
+
+  /// What is selected, copied; null if nothing is selected.
+  SelectionClip? copySelection() => !_hasSelection
+      ? null
+      : widget.editor.copyClip(
+          _selectionPage,
+          ink: _selection,
+          assets: _selAssets,
+          texts: _selTexts,
+        );
+
+  /// Copies the selection and deletes it.
+  SelectionClip? cutSelection() {
+    final clip = copySelection();
+    if (clip != null) deleteSelection();
+    return clip;
+  }
+
+  /// Puts a copy of [clip] on page [page], moved by ([dx], [dy]), and selects
+  /// it. The page must be editable.
+  void pasteClip(SelectionClip clip, int page, {int dx = 0, int dy = 0}) {
+    final pasted = widget.editor.pasteClip(page, clip, dx: dx, dy: dy);
+    _setSelection(page, pasted.ink, pasted.assets, pasted.texts);
+  }
+
+  /// Copies the selection next to itself on the same page and selects the
+  /// copy.
+  void duplicateSelection() {
+    final clip = copySelection();
+    if (clip == null) return;
+    pasteClip(clip, _selectionPage, dx: 1000, dy: 1000);
   }
 
   /// Switches the handles of the selected image between resizing and
@@ -692,6 +794,7 @@ class EditorViewportState extends State<EditorViewport>
     _lasso = null;
     _textDrag = false;
     _moving = false;
+    _rotating = false;
     _handle = null;
     clearSelection();
     setState(() {
@@ -1154,6 +1257,18 @@ class EditorViewportState extends State<EditorViewport>
   void _beginSelect(int page, Offset screen) {
     _lassoStartScreen = screen;
     final at = _toPage(page, screen);
+    final rotateAt = page == _selectionPage ? _rotateHandle : null;
+    if (rotateAt != null &&
+        (_toScreen(page, rotateAt) - screen).distance < 22) {
+      final b = boundsOfAll(_selection)!;
+      _rotating = true;
+      _rotStart = _selection;
+      _rotCenter = Offset((b.left + b.right) / 2, (b.top + b.bottom) / 2);
+      _rotFrom = (at - _rotCenter).direction;
+      widget.editor.beginGroup('Rotate');
+      _live.bump();
+      return;
+    }
     final handle = _handleAt(page, screen);
     if (handle != null) {
       // A handle of the selected image resizes or crops it.
@@ -1190,9 +1305,49 @@ class EditorViewportState extends State<EditorViewport>
 
   void _moveSelect(Offset screen) {
     final handle = _handle;
-    if (handle != null) {
+    if (_rotating) {
+      final at = _toPage(_selectionPage, screen);
+      var degrees = (at - _rotCenter).direction - _rotFrom;
+      degrees = degrees * 180 / math.pi;
+      // Free by default; with Shift held the angle steps by 15 degrees.
+      if (HardwareKeyboard.instance.isShiftPressed) {
+        degrees = (degrees / 15).round() * 15.0;
+      }
+      _selection = widget.editor.rotateInk(
+        _selectionPage,
+        _selection,
+        normalizeRotation((degrees * 100).round()),
+        _rotCenter.dx,
+        _rotCenter.dy,
+        from: _rotStart,
+      );
+      _live.bump();
+    } else if (handle != null) {
       _dragHandle(handle, _toPage(_selectionPage, screen));
     } else if (_moving) {
+      final over = _pageAt(screen);
+      if (over >= 0 &&
+          over != _selectionPage &&
+          widget.editor.pages[over].isEditable) {
+        // Over another page: the selection stays, a frame shows where it goes.
+        final b = _selectionBounds()!;
+        final grab = _moveStart - Offset(_moveBounds!.left, _moveBounds!.top);
+        final top = _toPage(over, screen) - grab;
+        _dropPage = over;
+        _dropBounds = InkBounds(
+          top.dx,
+          top.dy,
+          top.dx + b.width,
+          top.dy + b.height,
+        );
+        _live.bump();
+        return;
+      }
+      if (_dropPage >= 0) {
+        _dropPage = -1;
+        _dropBounds = null;
+        _live.bump();
+      }
       final page = widget.editor.pages[_selectionPage];
       final b = _moveBounds!;
       final at = _toPage(_selectionPage, screen) - _moveStart;
@@ -1476,13 +1631,47 @@ class EditorViewportState extends State<EditorViewport>
     );
   }
 
+  /// Moves the selection to page [target], with its top left corner at the
+  /// corner of [drop], inside the open 'Move' group (so one undo step holds
+  /// the whole drag).
+  void _moveToPage(int target, InkBounds drop) {
+    final source = _selectionPage;
+    final ink = _selection;
+    final assets = _selAssets;
+    final texts = _selTexts;
+    final clip = copySelection();
+    if (clip == null) return;
+    final pasted = widget.editor.pasteClip(
+      target,
+      clip,
+      dx: (drop.left - clip.bounds.left).round(),
+      dy: (drop.top - clip.bounds.top).round(),
+    );
+    if (ink.isNotEmpty) widget.editor.eraseInk(source, ink);
+    if (assets.isNotEmpty) widget.editor.removeAssets(source, assets);
+    if (texts.isNotEmpty) widget.editor.removeTexts(source, texts);
+    _setSelection(target, pasted.ink, pasted.assets, pasted.texts);
+  }
+
   void _endSelect({required bool cancelled}) {
-    if (_handle != null) {
+    if (_rotating) {
+      _rotating = false;
+      _rotStart = const [];
+      widget.editor.endGroup();
+      _publish();
+    } else if (_handle != null) {
       _handle = null;
       _handleStart = null;
       widget.editor.endGroup();
       _publish();
     } else if (_moving) {
+      final drop = cancelled ? null : _dropBounds;
+      final target = _dropPage;
+      _dropPage = -1;
+      _dropBounds = null;
+      // Still moving while the selection changes pages, so that the edits do
+      // not trim the selection (_onEdit).
+      if (drop != null) _moveToPage(target, drop);
       _moving = false;
       widget.editor.endGroup();
       _moveBounds = null;
@@ -1571,6 +1760,13 @@ class EditorViewportState extends State<EditorViewport>
         ? 255
         : (((e.pressure - e.pressureMin) / range).clamp(0.0, 1.0) * 255)
               .round();
+    // Only a stylus leans, and a pen that is upright (or a device that does
+    // not report tilt) has no direction either, so there is nothing to keep.
+    final leans =
+        (e.kind == PointerDeviceKind.stylus ||
+            e.kind == PointerDeviceKind.invertedStylus) &&
+        e.tilt > 0;
+    final angles = leans ? penAngles(e.tilt, e.orientation) : null;
     live.points.add(
       StrokePoint(
         x: x,
@@ -1579,6 +1775,9 @@ class EditorViewportState extends State<EditorViewport>
         timestamp: ((e.timeStamp.inMicroseconds - live.startMicros) / 1000)
             .round()
             .clamp(0, 0x7FFFFFFF),
+        tiltX: angles?.tiltX,
+        tiltY: angles?.tiltY,
+        azimuth: angles?.azimuth,
       ),
     );
   }
@@ -1686,7 +1885,8 @@ class EditorViewportState extends State<EditorViewport>
   }
 
   /// Whether the pen that is down uses the select tool.
-  bool get _selecting => _moving || _lasso != null || _handle != null;
+  bool get _selecting =>
+      _moving || _rotating || _lasso != null || _handle != null;
 
   void _endPen() {
     _holdTimer?.cancel();
@@ -1811,6 +2011,9 @@ class EditorViewportState extends State<EditorViewport>
                           (_selection.first as ShapeElement).geometry,
                         )
                       : null,
+                  rotateHandle: _rotateHandle,
+                  dropPage: _dropPage,
+                  dropBounds: _dropBounds,
                   textDrag: _textDrag,
                   cropping: _cropping,
                   lassoPage: _lassoPage,
@@ -2087,6 +2290,35 @@ class _EditorPainter extends CustomPainter {
               ..strokeWidth = 1.5 * px,
           );
       }
+    }
+    final rotateHandle = sel.rotateHandle;
+    final selBounds = sel.bounds;
+    if (sel.page == i && rotateHandle != null && selBounds != null) {
+      final stem = Paint()
+        ..color = accent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5 * px;
+      canvas
+        ..drawLine(
+          Offset((selBounds.left + selBounds.right) / 2, selBounds.top),
+          rotateHandle,
+          stem,
+        )
+        ..drawCircle(rotateHandle, 7 * px, Paint()..color = Colors.white)
+        ..drawCircle(rotateHandle, 7 * px, stem);
+    }
+    final drop = sel.dropBounds;
+    if (sel.dropPage == i && drop != null) {
+      final r = Rect.fromLTRB(drop.left, drop.top, drop.right, drop.bottom);
+      canvas
+        ..drawRect(r, Paint()..color = accent.withValues(alpha: 0.12))
+        ..drawRect(
+          r,
+          Paint()
+            ..color = accent
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2 * px,
+        );
     }
     final lasso = sel.lasso;
     if (sel.lassoPage == i &&

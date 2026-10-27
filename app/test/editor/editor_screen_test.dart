@@ -59,6 +59,7 @@ Future<void> pumpEditor(
   ToolStore? toolStore,
   FileExchange? exchange,
   AppSettings? settings,
+  bool thumbnail = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -97,6 +98,7 @@ Future<void> pumpEditor(
                   autosaveDelay: settings == null
                       ? const Duration(seconds: 2)
                       : null,
+                  writeThumbnail: thumbnail,
                 ),
               ),
             ),
