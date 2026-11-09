@@ -13,7 +13,6 @@ import 'package:inkflux_storage/inkflux_storage.dart';
 import '../exchange/file_exchange.dart';
 import '../file_opening.dart';
 import '../l10n/app_localizations.dart';
-import '../render/font_resolver.dart';
 import '../render/image_store.dart';
 import '../render/render_strings.dart';
 import '../render/text_renderer.dart' show layoutText;
@@ -25,7 +24,12 @@ import '../ui/exchange_actions.dart' show displayNameOf;
 import '../ui/pdf_export_actions.dart';
 import '../ui/pdf_import.dart';
 import '../viewer/notices_screen.dart';
+import '../workspace/tab_count_button.dart';
+import '../workspace/workspace_controller.dart';
+import '../workspace/workspace_scope.dart';
 import 'editor_session.dart';
+import 'render_resources.dart';
+import 'shared_clipboard.dart';
 import 'image_import.dart';
 import '../settings/app_settings.dart';
 import '../settings/settings_scope.dart';
@@ -52,6 +56,19 @@ class EditorScreen extends StatefulWidget {
     required this.token,
     this.autosaveDelay,
     this.writeThumbnail = true,
+    this.editor,
+    this.session,
+    this.tools,
+    this.clipboard,
+    this.onBack,
+    this.onLeaving,
+    this.initialPage = 1,
+    this.onPageChanged,
+    this.resources,
+    this.onResources,
+    this.initialZoom,
+    this.initialOffset,
+    this.onViewChanged,
   });
 
   final Document document;
@@ -69,6 +86,50 @@ class EditorScreen extends StatefulWidget {
   /// encoding the picture does not finish inside their fake clock.
   final bool writeThumbnail;
 
+  /// The editor and the save session of the note, if a tab keeps them alive
+  /// between two times the screen is shown. Without them the screen makes
+  /// and disposes its own.
+  final NoteEditor? editor;
+  final EditorSession? session;
+
+  /// The tool settings shared by all tabs, with their persistence. Without
+  /// them the screen has its own, saved by the [ToolStoreScope].
+  final ToolState? tools;
+
+  /// The clipboard shared by all tabs; without it the screen has its own.
+  final SharedClipboard? clipboard;
+
+  /// Called instead of closing the screen when the user leaves the note (the
+  /// back button of the app bar and the system back). A tab goes to sleep
+  /// and shows the library then.
+  final VoidCallback? onBack;
+
+  /// Gets two functions for the tab: one that finishes a text edit in
+  /// progress (called before the tab flushes and sleeps, so the box that is
+  /// being typed is in the note), and one that asks the user how to resolve a
+  /// conflict (called when the tab cannot be left because the file changed
+  /// elsewhere).
+  final void Function(VoidCallback finishEdits, VoidCallback resolveConflict)?
+  onLeaving;
+
+  /// The page (1-based) to show first.
+  final int initialPage;
+
+  /// Called when the page in view changes.
+  final ValueChanged<int>? onPageChanged;
+
+  /// The pictures, tiles and thumbnails of the note, if a tab kept them from
+  /// the last time the screen was shown. [onResources] gets the ones the
+  /// screen makes when there are none, for the tab to keep.
+  final EditorRenderResources? resources;
+  final ValueChanged<EditorRenderResources>? onResources;
+
+  /// Where the view was when the screen was left (zoom, and the position of
+  /// the pages on the screen), and a report of every change of it.
+  final double? initialZoom;
+  final Offset? initialOffset;
+  final void Function(double zoom, Offset offset)? onViewChanged;
+
   @override
   State<EditorScreen> createState() => _EditorScreenState();
 }
@@ -77,22 +138,28 @@ class _EditorScreenState extends State<EditorScreen>
     with WidgetsBindingObserver {
   /// The settings as they were when the editor opened.
   late final AppSettings _settings = SettingsScope.read(context);
-  late final NoteEditor _editor = NoteEditor(widget.document, widget.bytes);
-  late final EditorSession _session = EditorSession(
-    editor: _editor,
-    storage: widget.storage,
-    path: widget.path,
-    token: widget.token,
-    autosaveDelay:
-        widget.autosaveDelay ??
-        Duration(seconds: _settings.editor.autosaveSeconds),
-  );
-  final _tools = ToolState();
+  late final NoteEditor _editor =
+      widget.editor ?? NoteEditor(widget.document, widget.bytes);
+  late final EditorSession _session =
+      widget.session ??
+      EditorSession(
+        editor: _editor,
+        storage: widget.storage,
+        path: widget.path,
+        token: widget.token,
+        autosaveDelay:
+            widget.autosaveDelay ??
+            Duration(seconds: _settings.editor.autosaveSeconds),
+      );
+  late final ToolState _tools = widget.tools ?? ToolState();
+  late final SharedClipboard _clipboard = widget.clipboard ?? SharedClipboard();
+  WorkspaceController? _workspace;
   ToolStatePersistence? _toolSaver;
   final _currentPage = ValueNotifier<int>(1);
   final _selectionInfo = ValueNotifier<SelectionInfo>(const SelectionInfo());
   final _viewport = GlobalKey<EditorViewportState>();
-  late final List<DocumentNotice> _notices = [...widget.document.notices];
+  EditorRenderResources? _resources;
+  List<DocumentNotice> get _notices => _resources!.notices;
   ImageStore? _images;
   PageTileCache? _tiles;
   PageThumbnails? _thumbnails;
@@ -120,15 +187,26 @@ class _EditorScreenState extends State<EditorScreen>
     _structure = _editor.structure.listen((_) {
       if (mounted) setState(() {});
     });
+    widget.onLeaving?.call(_finishEdit, _askConflict);
+    _currentPage.value = widget.initialPage;
+    _currentPage.addListener(_reportPage);
+    if (widget.initialZoom == null && widget.initialPage > 1) {
+      _goTo(widget.initialPage - 1);
+    }
   }
+
+  void _reportPage() => widget.onPageChanged?.call(_currentPage.value);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _workspace = WorkspaceScope.maybeOf(context);
     if (_tiles != null) return;
     final toolStore = ToolStoreScope.maybeOf(context);
     final fingerDraws = !_settings.input.onlyPenDraws;
-    if (toolStore != null && _settings.editor.rememberTool) {
+    if (widget.tools != null) {
+      // The tabs share the tools; their owner loads and saves them.
+    } else if (toolStore != null && _settings.editor.rememberTool) {
       final saver = ToolStatePersistence(_tools, toolStore);
       _toolSaver = saver;
       // The setting decides who draws; the toolbar switch changes it for
@@ -138,67 +216,51 @@ class _EditorScreenState extends State<EditorScreen>
       _tools.fingerDraws = fingerDraws;
     }
     final l10n = AppLocalizations.of(context);
-    final images = ImageStore(
-      document: widget.document,
-      addedBytes: _editor.assetBytes,
-      // A PDF page was drawn in the background.
-      onUpdated: () {
-        if (!mounted) return;
-        _tiles?.clear();
-        _thumbnails?.refreshPdf();
-      },
-      onNotice: (n) {
-        if (mounted) setState(() => _notices.add(n));
-      },
-    );
-    _images = images;
-    _tiles = PageTileCache(
-      editor: _editor,
-      images: images,
-      strings: RenderStrings(
-        missingAsset: l10n.placeholderMissingAsset,
-        unsupportedAsset: l10n.placeholderUnsupportedAsset,
-        corruptAsset: l10n.placeholderCorruptAsset,
-        pdfNotSupported: l10n.placeholderPdfNotSupported,
-      ),
-    );
-    _thumbnails = PageThumbnails(
-      editor: _editor,
-      images: images,
-      strings: _tiles!.strings,
-    );
+    var resources = widget.resources;
+    if (resources == null) {
+      resources = EditorRenderResources(
+        editor: _editor,
+        document: widget.document,
+        strings: RenderStrings(
+          missingAsset: l10n.placeholderMissingAsset,
+          unsupportedAsset: l10n.placeholderUnsupportedAsset,
+          corruptAsset: l10n.placeholderCorruptAsset,
+          pdfNotSupported: l10n.placeholderPdfNotSupported,
+        ),
+      );
+      // A tab keeps them for the next time it is shown.
+      widget.onResources?.call(resources);
+    }
+    _resources = resources
+      ..onNoticesChanged = () {
+        if (mounted) setState(() {});
+      };
+    _images = resources.images;
+    _tiles = resources.tiles;
+    _thumbnails = resources.thumbnails;
     if (widget.writeThumbnail) {
       _session.thumbnailMaker = () async {
         final pages = _editor.pages;
         return pages.isEmpty ? null : _thumbnails?.renderPng(pages.first);
       };
     }
-    _notices.addAll(FontResolver().substitutionNotices(widget.document));
-    unawaited(_decodeImages(images));
-  }
-
-  Future<void> _decodeImages(ImageStore images) async {
-    for (final page in _editor.pages) {
-      final content = page.content;
-      // PDF pages are drawn when they come into view.
-      if (content != null) await images.ensure(content, page.id, pdf: false);
-    }
-    if (mounted) {
-      _tiles?.clear();
-      _thumbnails?.clear();
-    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _session
-      ..removeListener(_onSession)
-      ..dispose();
+    _session.removeListener(_onSession);
+    if (widget.session == null) _session.dispose();
+    _currentPage.removeListener(_reportPage);
     unawaited(_structure.cancel());
-    _thumbnails?.dispose();
-    _tiles?.dispose();
-    _images?.dispose();
+    _resources?.onNoticesChanged = null;
+    // A tab keeps the resources (and the thumbnail maker is of no use without
+    // the screen); a screen on its own frees them.
+    if (widget.resources == null && widget.onResources == null) {
+      _resources?.dispose();
+    } else if (widget.session != null) {
+      _session.thumbnailMaker = null;
+    }
     if (_fullscreen) {
       _fullscreen = false;
       _applySystemUi();
@@ -206,10 +268,10 @@ class _EditorScreenState extends State<EditorScreen>
     _tools.removeListener(_onTools);
     _edit?.dispose();
     unawaited(_toolSaver?.dispose());
-    _tools.dispose();
+    if (widget.tools == null) _tools.dispose();
     _currentPage.dispose();
     _selectionInfo.dispose();
-    _editor.dispose();
+    if (widget.editor == null) _editor.dispose();
     super.dispose();
   }
 
@@ -222,15 +284,26 @@ class _EditorScreenState extends State<EditorScreen>
   void _onSession() {
     if (!mounted) return;
     setState(() {});
-    if (_session.state == SaveState.conflict && !_conflictOpen) {
-      _conflictOpen = true;
-      unawaited(_showConflict().whenComplete(() => _conflictOpen = false));
-    }
+    if (_session.state == SaveState.conflict) _askConflict();
+  }
+
+  /// Opens the question of the conflict, unless it is open already.
+  void _askConflict() {
+    if (_conflictOpen || !mounted) return;
+    _conflictOpen = true;
+    unawaited(_showConflict().whenComplete(() => _conflictOpen = false));
   }
 
   // --- leaving -------------------------------------------------------------
 
   Future<void> _leave() async {
+    // In a tab the workspace flushes, asks if that fails, and sleeps the tab.
+    final back = widget.onBack;
+    if (back != null) {
+      _finishEdit();
+      back();
+      return;
+    }
     await _session.flush();
     if (!mounted) return;
     if (_session.state == SaveState.saved || !_editor.hasUnsavedChanges) {
@@ -406,21 +479,18 @@ class _EditorScreenState extends State<EditorScreen>
       showPenSettings(context, _tools, tool);
 
   /// The last copy or cut, for pasting on any page of this note. Pictures in
-  /// it are placements of files of this note, so it is kept with the note.
-  SelectionClip? _clip;
-
-  /// The page the copy came from (null after a cut), and how often it was
-  /// pasted on each page: a paste on the page it came from, or a second one,
-  /// is moved aside so that the copy does not hide the original.
-  EditablePage? _clipSource;
-  final _pasteCounts = Map<EditablePage, int>.identity();
+  /// it are placements of files of this note, so only this note sees it (see
+  /// [SharedClipboard]).
+  SelectionClip? get _clip => _clipboard.clipFor(_session.path.value);
 
   void _setClip(SelectionClip? clip, {required bool cut, required int page}) {
     if (clip == null) return;
     setState(() {
-      _clip = clip;
-      _clipSource = cut ? null : _editor.pages[page];
-      _pasteCounts.clear();
+      _clipboard.set(
+        clip,
+        owner: _session.path.value,
+        source: cut ? null : _editor.pages[page],
+      );
     });
   }
 
@@ -455,9 +525,9 @@ class _EditorScreenState extends State<EditorScreen>
     final at = _currentIndex;
     final page = _editor.pages[at];
     if (!page.isEditable) return _tell(l10n.pasteNotPossible);
-    final done = _pasteCounts[page] ?? 0;
-    final steps = done + (identical(page, _clipSource) ? 1 : 0);
-    _pasteCounts[page] = done + 1;
+    final done = _clipboard.pastesOn(page);
+    final steps = done + (identical(page, _clipboard.source) ? 1 : 0);
+    _clipboard.countPaste(page);
     _tools.tool = EditorTool.select;
     viewport.pasteClip(clip, at, dx: steps * 1000, dy: steps * 1000);
   }
@@ -649,6 +719,7 @@ class _EditorScreenState extends State<EditorScreen>
       _fullscreen = on;
       _quickOpen = false;
     });
+    _workspace?.fullscreen.value = on;
     _applySystemUi();
   }
 
@@ -1481,6 +1552,8 @@ class _EditorScreenState extends State<EditorScreen>
                           onPressed: _editor.canRedo ? _redo : null,
                         ),
                       ),
+                      // On a wide screen the tab strip shows the open notes.
+                      if (!wide) const TabCountButton(),
                       // On a phone the menu has it: the bar is full.
                       if (wide)
                         IconButton(
@@ -1497,22 +1570,25 @@ class _EditorScreenState extends State<EditorScreen>
                           icon: InkIcon(InkIcons.layers, color: t.text),
                           onPressed: _openLayers,
                         ),
-                      IconButton(
-                        key: const Key('pages-button'),
-                        tooltip: l10n.pagesTitle,
-                        isSelected: wide && _stripOpen,
-                        icon: InkIcon(
-                          InkIcons.pages,
-                          color: wide && _stripOpen ? t.accent : t.text,
+                      // In the tabs a phone's bar has the count of the open notes
+                      // instead; the menu opens the overview there.
+                      if (wide || _workspace == null)
+                        IconButton(
+                          key: const Key('pages-button'),
+                          tooltip: l10n.pagesTitle,
+                          isSelected: wide && _stripOpen,
+                          icon: InkIcon(
+                            InkIcons.pages,
+                            color: wide && _stripOpen ? t.accent : t.text,
+                          ),
+                          onPressed: () {
+                            if (wide) {
+                              setState(() => _stripOpen = !_stripOpen);
+                            } else {
+                              unawaited(_openOverview());
+                            }
+                          },
                         ),
-                        onPressed: () {
-                          if (wide) {
-                            setState(() => _stripOpen = !_stripOpen);
-                          } else {
-                            unawaited(_openOverview());
-                          }
-                        },
-                      ),
                       PopupMenuButton<String>(
                         key: const Key('more-menu'),
                         tooltip: l10n.moreActions,
@@ -1673,6 +1749,9 @@ class _EditorScreenState extends State<EditorScreen>
                                 unreadableDetail: l10n.unreadablePageDetail,
                                 selectionInfo: _selectionInfo,
                                 onCurrentPage: (n) => _currentPage.value = n,
+                                initialZoom: widget.initialZoom,
+                                initialOffset: widget.initialOffset,
+                                onViewChanged: widget.onViewChanged,
                                 onReadOnlyPage: _onReadOnlyPage,
                                 onTextTap: _onTextTap,
                                 onTextBox: _onTextBox,

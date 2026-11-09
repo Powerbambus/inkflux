@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Lukas Heine (Heine Studios) and InkFlux contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Adaptive icon, monochrome layer for Android themed icons (108x108 dp). Only the alpha channel is used. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
+  <defs>
+    <mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="108" height="108">
+      <rect width="108" height="108" fill="#fff"/>
+      <g transform="translate(4 -2) rotate(45 54 52)" fill="#000" stroke="#000" stroke-width="6" stroke-linejoin="round">
+        <rect x="48" y="24" width="12" height="34" rx="3"/>
+        <path d="M48 56 L60 56 L54 74 Z"/>
+      </g>
+    </mask>
+  </defs>
+  <g transform="translate(54 54) scale(0.94) translate(-54 -54)" color="#000000">
+    <g mask="url(#gap)" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round">
+      <path d="M30 30h.01M42 30h.01M54 30h.01M66 30h.01M78 30h.01" opacity="0.6"/>
+      <path d="M30 42h.01M42 42h.01M54 42h.01M66 42h.01M78 42h.01" opacity="0.5"/>
+      <path d="M30 54h.01M42 54h.01M54 54h.01M66 54h.01M78 54h.01" opacity="0.38"/>
+      <path d="M30 66h.01M42 66h.01M54 66h.01M66 66h.01M78 66h.01" opacity="0.26"/>
+      <path d="M30 78h.01M42 78h.01M54 78h.01M66 78h.01M78 78h.01" opacity="0.16"/>
+    </g>
+    <g transform="translate(4 -2) rotate(45 54 52)" fill="currentColor">
+      <rect x="48" y="24" width="12" height="34" rx="3"/>
+      <path d="M48 56 L60 56 L54 74 Z"/>
+    </g>
+    <path d="M30 54 C37 54 36 66 42 66" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/>
+  </g>
+</svg>

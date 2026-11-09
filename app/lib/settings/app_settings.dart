@@ -25,6 +25,7 @@ class AppSettings {
     this.localFolderPath,
     this.watchFolder = true,
     this.showPdfs = true,
+    this.restoreTabs = true,
     this.paperColors = const {},
     this.nextcloud = const NextcloudSettings(),
     this.sync = const SyncSettings(),
@@ -48,6 +49,9 @@ class AppSettings {
   /// List PDF files in the library (as plain files).
   final bool showPdfs;
 
+  /// Open the notes that were open at the last close again at start.
+  final bool restoreTabs;
+
   /// Paper colour mode per note, by the note's path in the storage.
   final Map<String, PaperColorMode> paperColors;
 
@@ -70,6 +74,7 @@ class AppSettings {
     String? localFolderPath,
     bool? watchFolder,
     bool? showPdfs,
+    bool? restoreTabs,
     Map<String, PaperColorMode>? paperColors,
     NextcloudSettings? nextcloud,
     SyncSettings? sync,
@@ -84,6 +89,7 @@ class AppSettings {
     localFolderPath: localFolderPath ?? this.localFolderPath,
     watchFolder: watchFolder ?? this.watchFolder,
     showPdfs: showPdfs ?? this.showPdfs,
+    restoreTabs: restoreTabs ?? this.restoreTabs,
     paperColors: paperColors ?? this.paperColors,
     nextcloud: nextcloud ?? this.nextcloud,
     sync: sync ?? this.sync,
@@ -103,6 +109,7 @@ class AppSettings {
     'local_folder_path': localFolderPath,
     'watch_folder': watchFolder,
     'show_pdfs': showPdfs,
+    'restore_tabs': restoreTabs,
     'paper_colors': {for (final e in paperColors.entries) e.key: e.value.name},
     'nextcloud': nextcloud.toJson(),
     'sync': sync.toJson(),
@@ -127,6 +134,9 @@ class AppSettings {
           ? json['watch_folder'] as bool
           : true,
       showPdfs: json['show_pdfs'] is bool ? json['show_pdfs'] as bool : true,
+      restoreTabs: json['restore_tabs'] is bool
+          ? json['restore_tabs'] as bool
+          : true,
       paperColors: pickEnumMap(PaperColorMode.values, json['paper_colors']),
       nextcloud: NextcloudSettings.fromJson(json['nextcloud']),
       sync: SyncSettings.fromJson(json['sync']),

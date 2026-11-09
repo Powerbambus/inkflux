@@ -12,6 +12,7 @@ import 'package:inkflux/library/new_note.dart';
 import 'package:inkflux/main.dart';
 import 'package:inkflux/settings/app_settings.dart';
 import 'package:inkflux/settings/folder_service.dart';
+import 'package:inkflux/workspace/workspace_store.dart';
 import 'package:inkflux_storage/inkflux_storage.dart';
 
 /// A fixed "now" for relative dates: 2026-10-24 12:00 UTC.
@@ -156,6 +157,7 @@ Future<MemorySettingsStore> pumpApp(
   MemorySettingsStore? store,
   String? initialFile,
   FileReader reader = readFileFromDisk,
+  WorkspaceStore? workspaceStore,
 }) async {
   await setView(tester, size);
   final settingsStore = store ?? MemorySettingsStore(settings);
@@ -170,6 +172,8 @@ Future<MemorySettingsStore> pumpApp(
       now: () => testNow,
       initialFile: initialFile,
       reader: reader,
+      workspaceStore: workspaceStore,
+      writeThumbnails: false,
     ),
   );
   await tester.pumpAndSettle();

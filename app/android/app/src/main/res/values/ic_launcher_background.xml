@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Lukas Heine (Heine Studios) and InkFlux contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <color name="ic_launcher_background">#3548E8</color>
+</resources>

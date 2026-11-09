@@ -2126,5 +2126,154 @@
         "type": "String"
       }
     }
+  },
+  "settingsGeneral": "General",
+  "@settingsGeneral": {
+    "description": "Settings section."
+  },
+  "generalIntro": "How InkFlux starts and how it handles several open notes.",
+  "@generalIntro": {
+    "description": "Intro of the general settings."
+  },
+  "openNotesTitle": "Open notes",
+  "@openNotesTitle": {
+    "description": "Heading of the tab settings, title of the tab list, label of the tab strip."
+  },
+  "restoreTabsLabel": "Reopen tabs on start",
+  "@restoreTabsLabel": {
+    "description": "Switch label."
+  },
+  "restoreTabsDesc": "Open the notes that were open when you closed InkFlux. Opening or switching tabs never changes a note file.",
+  "@restoreTabsDesc": {
+    "description": "Switch description."
+  },
+  "sharedToolsNote": "Pen, color, width and finger drawing are shared by all open notes. Change them once and every tab uses them. You can set them under Pen & input.",
+  "@sharedToolsNote": {
+    "description": "Note in the general settings."
+  },
+  "tabLibrary": "Library",
+  "@tabLibrary": {
+    "description": "Name of the first tab, which shows the library."
+  },
+  "tabClose": "Close tab",
+  "@tabClose": {
+    "description": "Menu item and accessibility label."
+  },
+  "tabCloseTooltip": "Close tab (Ctrl+W)",
+  "@tabCloseTooltip": {
+    "description": "Tooltip of the close button of a tab."
+  },
+  "tabCloseOthers": "Close other tabs",
+  "@tabCloseOthers": {
+    "description": "Tab menu item."
+  },
+  "tabCloseAll": "Close all tabs",
+  "@tabCloseAll": {
+    "description": "Tab menu item."
+  },
+  "tabsCloseAllButton": "Close all",
+  "@tabsCloseAllButton": {
+    "description": "Button of the tab list on a phone."
+  },
+  "tabsCountLabel": "Open notes: {count}",
+  "@tabsCountLabel": {
+    "description": "Accessibility label of the tab count button.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tabFailedTip": "Could not save",
+  "@tabFailedTip": {
+    "description": "Tooltip of the icon of a tab whose save failed."
+  },
+  "tabReadOnly": "Read-only",
+  "@tabReadOnly": {
+    "description": "Tooltip and subtitle of a tab that cannot be edited."
+  },
+  "tabMovedOrDeleted": "Moved or deleted",
+  "@tabMovedOrDeleted": {
+    "description": "Tooltip of the icon of a tab whose file is gone."
+  },
+  "tabNotSavedYet": "Not saved yet",
+  "@tabNotSavedYet": {
+    "description": "Subtitle of a tab with unsaved changes."
+  },
+  "tabPageOf": "Page {page} of {total}",
+  "@tabPageOf": {
+    "description": "Subtitle of a tab: the page that is open.",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "tabOpening": "Opening {name}…",
+  "@tabOpening": {
+    "description": "Shown while a sleeping tab wakes up.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tabReloaded": "Reloaded. “{name}” changed on another device, so undo history was cleared.",
+  "@tabReloaded": {
+    "description": "Message after a tab woke up and read a changed file.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tabGoneTitle": "This note is gone",
+  "@tabGoneTitle": {
+    "description": "Title of the page of a tab whose file is gone."
+  },
+  "tabGoneBody": "“{name}” was moved, renamed or deleted while this tab was asleep. Everything you wrote was saved before you left.",
+  "@tabGoneBody": {
+    "description": "Body of the page of a tab whose file is gone.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tabBackToLibrary": "Back to library",
+  "@tabBackToLibrary": {
+    "description": "Button."
+  },
+  "tabErrorTitle": "This note could not be opened",
+  "@tabErrorTitle": {
+    "description": "Title of the page of a tab that could not be read."
+  },
+  "tabRetry": "Try again",
+  "@tabRetry": {
+    "description": "Button."
+  },
+  "tabSaveFailedTitle": "Could not save “{name}”",
+  "@tabSaveFailedTitle": {
+    "description": "Title of the dialog when a tab cannot be left because its save failed.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tabSaveFailedBody": "The tab stays open so nothing is lost. Fix the problem and try again, or discard what is not saved.",
+  "@tabSaveFailedBody": {
+    "description": "Body of that dialog."
+  },
+  "tabConflictBody": "The file was changed elsewhere. The tab stays open so nothing is lost. Decide how to save it, or discard what is not saved.",
+  "@tabConflictBody": {
+    "description": "Body of that dialog when the file changed elsewhere."
+  },
+  "tabStay": "Stay",
+  "@tabStay": {
+    "description": "Button of that dialog."
   }
 }

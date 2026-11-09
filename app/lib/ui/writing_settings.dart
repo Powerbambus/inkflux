@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../settings/app_settings.dart';
+import '../theme/ink_tokens.dart';
+import 'common.dart';
 import 'settings_widgets.dart';
 
 /// Builds a section from the current settings. Sections only read and write
@@ -23,6 +25,54 @@ class _Section extends StatelessWidget {
       children: rows(context, settings.value),
     ),
   );
+}
+
+/// The "General" section: how the app starts and how it handles several open
+/// notes.
+class GeneralSection extends StatelessWidget {
+  const GeneralSection({super.key, required this.settings});
+
+  final SettingsController settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = context.ink;
+    return _Section(
+      settings: settings,
+      rows: (context, s) => [
+        SectionHeader(title: l10n.settingsGeneral, intro: l10n.generalIntro),
+        SectionLabel(l10n.openNotesTitle),
+        SwitchRow(
+          title: l10n.restoreTabsLabel,
+          description: l10n.restoreTabsDesc,
+          value: s.restoreTabs,
+          onChanged: (v) => settings.update((c) => c.copyWith(restoreTabs: v)),
+        ),
+        const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: t.tint(0.12),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline, size: 20, color: t.accent),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  l10n.sharedToolsNote,
+                  style: TextStyle(fontSize: 14, height: 1.5, color: t.text),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// The "New notes" section.

@@ -8,14 +8,19 @@ import '../l10n/app_localizations.dart';
 import '../render/font_resolver.dart';
 import '../render/page_render_cache.dart';
 import '../render/render_strings.dart';
+import '../workspace/tab_count_button.dart';
 import 'document_viewport.dart';
 import 'notices_screen.dart';
 
 /// Shows the pages of a document, read-only.
 class ViewerScreen extends StatefulWidget {
-  const ViewerScreen({super.key, required this.document});
+  const ViewerScreen({super.key, required this.document, this.onBack});
 
   final Document document;
+
+  /// Called instead of closing the screen when the user leaves it (a tab goes
+  /// to the library).
+  final VoidCallback? onBack;
 
   @override
   State<ViewerScreen> createState() => _ViewerScreenState();
@@ -65,10 +70,13 @@ class _ViewerScreenState extends State<ViewerScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final doc = widget.document;
-    return Scaffold(
+    final onBack = widget.onBack;
+    final scaffold = Scaffold(
       appBar: AppBar(
+        leading: onBack == null ? null : BackButton(onPressed: onBack),
         title: Text(doc.title.isEmpty ? l10n.appName : doc.title),
         actions: [
+          if (MediaQuery.sizeOf(context).width < 720) const TabCountButton(),
           IconButton(
             tooltip: l10n.noticesTooltip,
             icon: Badge(
@@ -126,6 +134,14 @@ class _ViewerScreenState extends State<ViewerScreen> {
           ),
         ],
       ),
+    );
+    if (onBack == null) return scaffold;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) onBack();
+      },
+      child: scaffold,
     );
   }
 }

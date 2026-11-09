@@ -10,6 +10,7 @@ import 'exchange/file_exchange.dart';
 import 'editor/tool_store.dart';
 import 'file_opening.dart';
 import 'l10n/app_localizations.dart';
+import 'workspace/workspace_store.dart';
 import 'settings/app_settings.dart';
 import 'settings/settings_scope.dart';
 import 'settings/folder_service.dart';
@@ -35,6 +36,8 @@ class InkFluxApp extends StatefulWidget {
     super.key,
     required this.settingsStore,
     this.supportPath,
+    this.workspaceStore,
+    this.writeThumbnails = true,
     this.folders = const PlatformFolderService(),
     this.toolStore,
     this.exchange,
@@ -50,6 +53,12 @@ class InkFluxApp extends StatefulWidget {
 
   /// The app support directory; without it there is no Nextcloud mode (tests).
   final String? supportPath;
+
+  /// Where the open tabs are kept; by default a file in [supportPath].
+  final WorkspaceStore? workspaceStore;
+
+  /// Whether saving a note also writes its thumbnail (tests turn it off).
+  final bool writeThumbnails;
   final FolderService folders;
 
   /// The system file dialogs and files from other apps; the real ones by
@@ -128,6 +137,8 @@ class _InkFluxAppState extends State<InkFluxApp> {
             home: AppRoot(
               settingsStore: w.settingsStore,
               supportPath: w.supportPath,
+              workspaceStore: w.workspaceStore,
+              writeThumbnails: w.writeThumbnails,
               folders: w.folders,
               exchange: exchange,
               storageFactory: w.storageFactory,

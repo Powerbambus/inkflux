@@ -25,9 +25,13 @@ import 'settings/folder_service.dart';
 import 'settings/sync_interfaces.dart';
 import 'theme/ink_tokens.dart';
 import 'ui/exchange_actions.dart';
+import 'ui/library_actions.dart' show cloudCacheOf;
 import 'ui/library_screen.dart';
 import 'ui/onboarding_screen.dart';
 import 'ui/settings_screen.dart';
+import 'workspace/workspace_controller.dart';
+import 'workspace/workspace_shell.dart';
+import 'workspace/workspace_store.dart';
 
 /// Creates the storage for the notes folder at a path.
 typedef StorageFactory = NoteStorage Function(String folderPath);
@@ -41,10 +45,20 @@ NoteStorage openLocalFolder(String path) {
 }
 
 class _Session {
-  _Session(this.storage, this.library, this.path, {this.sync, this.onClosed});
+  _Session(
+    this.storage,
+    this.library,
+    this.path,
+    this.workspace, {
+    this.sync,
+    this.onClosed,
+  });
 
   final NoteStorage storage;
   final LibraryController library;
+
+  /// The notes that are open as tabs.
+  final WorkspaceController workspace;
 
   /// The folder that is open: the notes folder, or the cache of Nextcloud.
   final String path;
@@ -57,6 +71,7 @@ class _Session {
 
   Future<void> close() async {
     sync?.dispose();
+    workspace.dispose();
     library.dispose();
     await storage.close();
     await onClosed?.call();
@@ -78,6 +93,8 @@ class AppRoot extends StatefulWidget {
     this.services,
     this.supportPath,
     this.credentials,
+    this.workspaceStore,
+    this.writeThumbnails = true,
   });
 
   final SettingsStore settingsStore;
@@ -106,6 +123,13 @@ class AppRoot extends StatefulWidget {
   /// Where the app password is kept; the platform keystore by default.
   final CredentialStore? credentials;
 
+  /// Where the open tabs are kept between runs; by default a file in
+  /// [supportPath]. Without either the tabs are not kept.
+  final WorkspaceStore? workspaceStore;
+
+  /// Whether saving a note also writes its thumbnail (tests turn it off).
+  final bool writeThumbnails;
+
   @override
   State<AppRoot> createState() => _AppRootState();
 }
@@ -118,6 +142,7 @@ class _AppRootState extends State<AppRoot> with WidgetsBindingObserver {
   String? _unavailablePath;
   bool _booting = true;
   StreamSubscription<IncomingNote>? _incomingSub;
+  final _shellKey = GlobalKey();
 
   /// A file that other apps handed to us before the library was ready.
   IncomingNote? _pendingIncoming;
@@ -145,7 +170,13 @@ class _AppRootState extends State<AppRoot> with WidgetsBindingObserver {
     // Not after the next frame: a frame may not be scheduled.
     unawaited(
       Future<void>.microtask(() {
-        if (mounted) unawaited(importIncoming(context, session.library, note));
+        // The context of the shell, so the note opens as a tab.
+        final shell = _shellKey.currentContext;
+        if (shell != null && shell.mounted) {
+          unawaited(importIncoming(shell, session.library, note));
+        } else if (mounted) {
+          unawaited(importIncoming(context, session.library, note));
+        }
       }),
     );
   }
@@ -210,6 +241,9 @@ class _AppRootState extends State<AppRoot> with WidgetsBindingObserver {
   /// services; leaves the settings screen, which belongs to the old library.
   Future<void> _replaceSession(Future<void> Function() change) async {
     if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+    // Everything that is open is saved first; if that is not possible and the
+    // user stays, nothing changes.
+    if (!await (_session?.workspace.closeAll() ?? Future.value(true))) return;
     final old = _session;
     _session = null;
     await old?.close();
@@ -271,19 +305,55 @@ class _AppRootState extends State<AppRoot> with WidgetsBindingObserver {
               onFinished: () => unawaited(library.refresh()),
             )..start())
           : null;
+      final workspace = WorkspaceController(
+        storage: storage,
+        libraryKey: '${_settings!.value.storageMode?.name}|$path',
+        store: widget.workspaceStore ?? _defaultWorkspaceStore(),
+        writeThumbnails: widget.writeThumbnails,
+        autosaveDelay: () =>
+            Duration(seconds: _settings!.value.editor.autosaveSeconds),
+        refreshBeforeWake: withSync
+            ? (p) async {
+                await cloudCacheOf(library)?.files.refreshIfNewer(p);
+              }
+            : null,
+      );
+      workspace.libraryLocation = () {
+        final folders = library.folder.segments;
+        return folders.isEmpty
+            ? (withSync ? _nextcloud!.label : path)
+            : folders.join(' › ');
+      };
       _session = _Session(
         storage,
         library,
         path,
+        workspace,
         sync: sync,
         onClosed: withSync ? _nextcloud!.stopSyncClient : null,
       );
       _unavailablePath = null;
+      if (_settings!.value.restoreTabs) unawaited(_restoreTabs(workspace));
     } on StorageException {
       _unavailablePath = path;
     } on FileSystemException {
       _unavailablePath = path;
     }
+  }
+
+  WorkspaceStore? _defaultWorkspaceStore() {
+    final support = widget.supportPath;
+    return support == null
+        ? null
+        : FileWorkspaceStore('$support/workspace.json');
+  }
+
+  /// Opens the tabs of the last run again, in the background.
+  Future<void> _restoreTabs(WorkspaceController workspace) async {
+    final saved = await workspace.store?.load();
+    if (saved == null || !mounted) return;
+    if (!identical(_session?.workspace, workspace)) return;
+    await workspace.restore(saved);
   }
 
   @override
@@ -339,6 +409,8 @@ class _AppRootState extends State<AppRoot> with WidgetsBindingObserver {
     );
     if (ok != true || !mounted) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
+    // Everything that is open is saved before the folder changes.
+    if (!await (_session?.workspace.closeAll() ?? Future.value(true))) return;
     await _setFolder(path);
   }
 
@@ -370,14 +442,18 @@ class _AppRootState extends State<AppRoot> with WidgetsBindingObserver {
     }
     final session = _session;
     if (session != null) {
-      return LibraryScreen(
-        library: session.library,
-        onOpenSettings: _openSettings,
-        sync: session.sync,
-        storageLabel: session.sync == null
-            ? session.path
-            : AppLocalizations.of(context)
-                  .storageNextcloudLabel(_nextcloud!.label),
+      return WorkspaceShell(
+        key: _shellKey,
+        controller: session.workspace,
+        library: LibraryScreen(
+          library: session.library,
+          onOpenSettings: _openSettings,
+          sync: session.sync,
+          storageLabel: session.sync == null
+              ? session.path
+              : AppLocalizations.of(context)
+                    .storageNextcloudLabel(_nextcloud!.label),
+        ),
       );
     }
     final unavailable = _unavailablePath;

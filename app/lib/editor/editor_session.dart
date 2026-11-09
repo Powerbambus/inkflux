@@ -70,6 +70,9 @@ class EditorSession extends ChangeNotifier {
 
   /// Where the note is stored now (changes after [saveAsCopy]).
   StoragePath get path => _path;
+
+  /// The version of the file that this session last read or wrote.
+  VersionToken get token => _token;
   SaveState get state => _state;
 
   /// The failure behind [SaveState.failed].

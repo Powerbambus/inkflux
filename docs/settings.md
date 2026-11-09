@@ -44,6 +44,7 @@ Scope is "app" for every table in this section. Keys are the names in
 | `nextcloud.folders` | list of strings | paths on the server | empty | app | v1 | The folders of scope `selected`. |
 | `watch_folder` | bool | `true`, `false` | `true` | app | v1 | Pick up changes made by other programs while the library is open. |
 | `show_pdfs` | bool | `true`, `false` | `true` | app | v1 | List PDF files in the library as plain files. |
+| `restore_tabs` | bool | `true`, `false` | `true` | app | v1 | Open the notes that were open at the last close again at start (the open tabs, see `docs/workspace.md`). The tab list itself is kept in `workspace.json`, not in `settings.json`. |
 | `paper_colors` | map | note path to `auto`, `light`, `dark` | empty (every note `auto`) | app | v1 | How this app shows the paper of one note (per-note display choice, see section 4). |
 | test connection | action | none | none | app | v1 (stub) | Checks server URL, user and password. |
 | clear cache | action | none | none | app | v1 (stub, visible only in nextcloud mode) | Deletes the local copy of server notes. |

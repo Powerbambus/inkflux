@@ -7,6 +7,7 @@ import 'package:onf_format/onf_format.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/ink_tokens.dart';
+import 'app_logo.dart';
 import 'common.dart';
 
 /// Version of the app, shown on the About screen.
@@ -27,6 +28,8 @@ class AboutContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const AppLogo(size: 64),
+        const SizedBox(height: 14),
         Text(
           l10n.appName,
           style: TextStyle(

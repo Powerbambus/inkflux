@@ -7,6 +7,7 @@ import 'package:inkflux_storage/inkflux_storage.dart';
 import '../l10n/app_localizations.dart';
 import '../library/library_controller.dart';
 import '../theme/ink_tokens.dart';
+import 'app_logo.dart';
 import '../nextcloud/sync_controller.dart';
 import 'common.dart';
 import 'errors.dart';
@@ -451,15 +452,7 @@ class _SidebarState extends State<_Sidebar> {
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Row(
               children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: t.accent,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(Icons.edit, size: 16, color: t.onAccent),
-                ),
+                const AppLogo(size: 28),
                 const SizedBox(width: 10),
                 Text(
                   l10n.appName,

@@ -20,6 +20,7 @@ import 'sync_settings.dart';
 import 'writing_settings.dart';
 
 enum SettingsSection {
+  general,
   storage,
   sync,
   appearance,
@@ -64,6 +65,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   SettingsSection _section = SettingsSection.storage;
 
   Widget _content(SettingsSection s) => switch (s) {
+    SettingsSection.general => GeneralSection(settings: widget.settings),
     SettingsSection.storage => StorageSettings(
       settings: widget.settings,
       storage: widget.storage,
@@ -83,6 +85,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   };
 
   String _label(AppLocalizations l10n, SettingsSection s) => switch (s) {
+    SettingsSection.general => l10n.settingsGeneral,
     SettingsSection.storage => l10n.settingsStorageSync,
     SettingsSection.sync => l10n.settingsSync,
     SettingsSection.appearance => l10n.settingsAppearance,
@@ -95,6 +98,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   };
 
   IconData _icon(SettingsSection s) => switch (s) {
+    SettingsSection.general => Icons.tune,
     SettingsSection.storage => Icons.cloud_sync_outlined,
     SettingsSection.sync => Icons.sync,
     SettingsSection.appearance => Icons.palette_outlined,

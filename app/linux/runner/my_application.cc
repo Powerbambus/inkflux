@@ -45,14 +45,36 @@ static void my_application_activate(GApplication* application) {
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "inkflux");
+    gtk_header_bar_set_title(header_bar, "InkFlux");
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
-    gtk_window_set_title(window, "inkflux");
+    gtk_window_set_title(window, "InkFlux");
   }
 
   gtk_window_set_default_size(window, 1280, 720);
+
+  // The icons are bundled next to the executable: <bundle>/data/icons/<size>.png.
+  // Several sizes, so the window manager picks one that is not scaled.
+  g_autofree gchar* exe_path = g_file_read_link("/proc/self/exe", nullptr);
+  if (exe_path != nullptr) {
+    g_autofree gchar* exe_dir = g_path_get_dirname(exe_path);
+    GList* icons = nullptr;
+    const char* sizes[] = {"16", "24", "32", "48", "64", "128", "256", "512"};
+    for (const char* size : sizes) {
+      g_autofree gchar* file_name = g_strconcat(size, ".png", nullptr);
+      g_autofree gchar* icon_path =
+          g_build_filename(exe_dir, "data", "icons", file_name, nullptr);
+      GdkPixbuf* pixbuf = gdk_pixbuf_new_from_file(icon_path, nullptr);
+      if (pixbuf != nullptr) {
+        icons = g_list_append(icons, pixbuf);
+      }
+    }
+    if (icons != nullptr) {
+      gtk_window_set_icon_list(window, icons);
+      g_list_free_full(icons, g_object_unref);
+    }
+  }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

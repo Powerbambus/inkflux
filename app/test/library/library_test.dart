@@ -106,7 +106,10 @@ void main() {
     testWidgets('a thumbnail of the note is shown', (tester) async {
       await storage.write(p('Mit Bild.onf'), corpus('synthetic-asset.onf'));
       await pumpApp(tester, storage: storage);
-      expect(find.byType(Image), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) => w is Image && w.image is MemoryImage),
+        findsOneWidget,
+      );
     });
 
     testWidgets('German text and the dark theme', (tester) async {

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Lukas Heine (Heine Studios) and InkFlux contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Adaptive icon, background layer (108x108 dp). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
+  <rect width="108" height="108" fill="#3548E8"/>
+</svg>

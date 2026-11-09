@@ -11,6 +11,7 @@ import 'package:inkflux_storage/inkflux_storage.dart';
 import 'editor/editor_screen.dart';
 import 'l10n/app_localizations.dart';
 import 'viewer/viewer_screen.dart';
+import 'workspace/workspace_scope.dart';
 
 /// Reads the bytes of a file; replaced in tests.
 typedef FileReader = Future<Uint8List> Function(String path);
@@ -45,6 +46,17 @@ Future<void> openBytes(
 }) async {
   final navigator = Navigator.of(context);
   final l10n = AppLocalizations.of(context);
+  // Notes of the library open as tabs, and a note that is open is only shown.
+  final workspace = storage != null && path != null
+      ? WorkspaceScope.maybeOf(context)
+      : null;
+  if (workspace != null && !replace) {
+    final existing = workspace.find(path!);
+    if (existing != null) {
+      await workspace.activate(existing);
+      return;
+    }
+  }
   final Uint8List? bytes;
   try {
     bytes = await read();
@@ -56,6 +68,7 @@ Future<void> openBytes(
   if (bytes == null) return;
   final data = bytes;
 
+  var confirmedMajor = false;
   var outcome = loadDocument(bytes);
   if (outcome case final NeedsMajorVersionConfirmation needsConfirmation) {
     if (!context.mounted) return;
@@ -82,11 +95,32 @@ Future<void> openBytes(
       ),
     );
     if (confirmed != true) return;
+    confirmedMajor = true;
     outcome = loadDocument(bytes, confirmedNewerMajor: true);
   }
 
   switch (outcome) {
     case LoadedDocument(:final document):
+      if (workspace != null && token != null) {
+        final open = replace ? workspace.find(path!) : null;
+        if (open != null) {
+          await workspace.reloadTab(
+            open,
+            document: document,
+            bytes: data,
+            token: token,
+          );
+        } else {
+          await workspace.openNote(
+            path: path!,
+            document: document,
+            bytes: data,
+            token: token,
+            confirmedNewerMajor: confirmedMajor,
+          );
+        }
+        return;
+      }
       final canEdit =
           storage != null &&
           path != null &&

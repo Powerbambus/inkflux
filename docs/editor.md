@@ -2,7 +2,9 @@
 
 The first editor milestone: drawing with four pens, erasing, undo and redo, and
 saving into the `.onf` file. Open a note in the library to edit it; a note
-without any editable page opens in the read-only viewer.
+without any editable page opens in the read-only viewer. Several notes can be
+open at once, each in a tab (see `workspace.md`); the pen, color and width and
+the clipboard are shared by the tabs.
 
 ## Input
 

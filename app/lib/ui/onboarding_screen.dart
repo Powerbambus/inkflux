@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../settings/app_settings.dart';
 import '../settings/sync_interfaces.dart';
 import '../theme/ink_tokens.dart';
+import 'app_logo.dart';
 import 'nextcloud_settings.dart';
 
 /// First run: where should the notes live? "On this device" always works;
@@ -80,16 +81,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 children: [
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: t.accent,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(Icons.edit, color: t.onAccent),
-                    ),
+                    child: const AppLogo(size: 44),
                   ),
                   const SizedBox(height: 14),
                   Text(

@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Lukas Heine (Heine Studios) and InkFlux contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+[Desktop Entry]
+Type=Application
+Name=InkFlux
+Comment=Handwritten notes
+Exec=inkflux
+Icon=dev.heinestudios.inkflux
+Categories=Office;Utility;
+Terminal=false
+StartupWMClass=dev.heinestudios.inkflux

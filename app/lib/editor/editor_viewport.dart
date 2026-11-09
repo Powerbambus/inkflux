@@ -66,6 +66,9 @@ class EditorViewport extends StatefulWidget {
     required this.unreadableDetail,
     required this.onCurrentPage,
     required this.onReadOnlyPage,
+    this.initialZoom,
+    this.initialOffset,
+    this.onViewChanged,
     this.selectionInfo,
     this.onTextTap,
     this.onTextBox,
@@ -82,6 +85,12 @@ class EditorViewport extends StatefulWidget {
 
   /// A pen touched a page that cannot be edited.
   final void Function(int pageIndex, ReadOnlyReason reason) onReadOnlyPage;
+
+  /// The view to start with instead of fitting the page (a tab that is shown
+  /// again), and a report of every change of the view.
+  final double? initialZoom;
+  final Offset? initialOffset;
+  final void Function(double zoom, Offset offset)? onViewChanged;
 
   /// Told what is selected (the select tool).
   final ValueNotifier<SelectionInfo>? selectionInfo;
@@ -419,6 +428,12 @@ class EditorViewportState extends State<EditorViewport>
     _structureSubscription = widget.editor.structure.listen((_) => _relayout());
     _changeSubscription = widget.editor.changes.listen(_onEdit);
     widget.tools.addListener(_onTool);
+    _view.addListener(_reportView);
+  }
+
+  void _reportView() {
+    final v = _view.value;
+    widget.onViewChanged?.call(v.zoom, v.offset);
   }
 
   void _onTool() {
@@ -812,6 +827,7 @@ class EditorViewportState extends State<EditorViewport>
     unawaited(_structureSubscription.cancel());
     unawaited(_changeSubscription.cancel());
     widget.tools.removeListener(_onTool);
+    _view.removeListener(_reportView);
     _holdTimer?.cancel();
     _laserTicker?.dispose();
     _view.dispose();
@@ -897,7 +913,13 @@ class EditorViewportState extends State<EditorViewport>
     _size = size;
     if (!_fitted) {
       _fitted = true;
-      _set(_fitZoom, Offset.zero);
+      final zoom = widget.initialZoom;
+      final offset = widget.initialOffset;
+      if (zoom != null && offset != null) {
+        _set(zoom, offset);
+      } else {
+        _set(_fitZoom, Offset.zero);
+      }
     } else {
       _set(_view.value.zoom, _view.value.offset);
     }
