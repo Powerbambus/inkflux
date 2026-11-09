@@ -174,8 +174,33 @@ class LibraryController extends ChangeNotifier {
 
   /// Loads the current folder and starts watching.
   Future<void> start() async {
+    await _restoreFolder();
     await _load();
     _updateWatch();
+  }
+
+  /// Goes back to the folder that was open last. If it is gone, moved or not
+  /// readable, the library starts at the root.
+  Future<void> _restoreFolder() async {
+    final StoragePath saved;
+    try {
+      saved = StoragePath.parse(settings.value.lastFolder);
+    } on InvalidPath {
+      return;
+    }
+    if (saved.isRoot) return;
+    try {
+      await storage.list(saved);
+      _folder = saved;
+    } on StorageException {
+      // Stays at the root.
+    }
+  }
+
+  /// Saves the current folder, so that the next start comes back to it.
+  void _remember() {
+    if (_folder.value == settings.value.lastFolder) return;
+    unawaited(settings.update((s) => s.copyWith(lastFolder: _folder.value)));
   }
 
   Future<void> openFolder(StoragePath path) async {
@@ -204,6 +229,7 @@ class LibraryController extends ChangeNotifier {
       if (_disposed || generation != _generation) return;
       _entries = entries;
       _error = null;
+      _remember();
     } on NotFound {
       // The folder was removed (for example by another program): go up.
       if (_disposed || generation != _generation) return;

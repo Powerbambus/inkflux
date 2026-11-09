@@ -35,6 +35,45 @@ void main() {
     await storage.close();
   });
 
+  group('last folder', () {
+    LibraryController fresh() => LibraryController(
+      storage: storage,
+      settings: settings,
+      now: () => testNow,
+    );
+
+    test(
+      'the open folder is saved and the next start comes back to it',
+      () async {
+        await storage.createFolder(p('a'));
+        await storage.createFolder(p('a/b'));
+        await library.start();
+        expect(library.folder.isRoot, isTrue);
+        await library.openFolder(p('a/b'));
+        await Future<void>.delayed(Duration.zero);
+        expect(settings.value.lastFolder, 'a/b');
+        expect(store.settings.lastFolder, 'a/b');
+        final again = fresh();
+        addTearDown(again.dispose);
+        await again.start();
+        expect(again.folder, p('a/b'));
+      },
+    );
+
+    test('a folder that is gone starts at the root', () async {
+      await settings.update((s) => s.copyWith(lastFolder: 'gone/away'));
+      await library.start();
+      expect(library.folder.isRoot, isTrue);
+      expect(library.error, isNull);
+    });
+
+    test('a damaged path starts at the root', () async {
+      await settings.update((s) => s.copyWith(lastFolder: '../x//y'));
+      await library.start();
+      expect(library.folder.isRoot, isTrue);
+    });
+  });
+
   test(
     'notes are sorted by modified time, newest first; folders by name',
     () async {

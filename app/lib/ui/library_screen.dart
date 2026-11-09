@@ -61,43 +61,52 @@ class LibraryScreen extends StatelessWidget {
 String _title(AppLocalizations l10n, StoragePath folder) =>
     folder.isRoot ? l10n.storageDevice : folder.name;
 
-class _SortChip extends StatelessWidget {
-  const _SortChip({required this.library, this.height = 36});
+/// The sort menu, drawn like the other outlined buttons of the app.
+class _SortChip extends StatefulWidget {
+  const _SortChip({required this.library, this.compact = false});
 
   final LibraryController library;
-  final double height;
+
+  /// A lower button, for the narrow layout where it stands alone.
+  final bool compact;
+
+  @override
+  State<_SortChip> createState() => _SortChipState();
+}
+
+class _SortChipState extends State<_SortChip> {
+  final _menu = GlobalKey<PopupMenuButtonState<SortMode>>();
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = context.ink;
+    final library = widget.library;
     final label = library.sort == SortMode.modified
         ? l10n.sortModified
         : l10n.sortName;
     return PopupMenuButton<SortMode>(
+      key: _menu,
       tooltip: label,
+      padding: EdgeInsets.zero,
       onSelected: library.setSort,
       itemBuilder: (context) => [
         PopupMenuItem(value: SortMode.modified, child: Text(l10n.sortModified)),
         PopupMenuItem(value: SortMode.name, child: Text(l10n.sortName)),
       ],
-      child: Container(
-        height: height,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: t.surface,
-          border: Border.all(color: t.border),
-          borderRadius: BorderRadius.circular(height / 2),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            color: t.textSecondary,
-          ),
-        ),
+      child: OutlinedButton.icon(
+        onPressed: () => _menu.currentState?.showButtonMenu(),
+        style: widget.compact
+            ? OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                textStyle: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              )
+            : null,
+        icon: const Icon(Icons.swap_vert, size: 20),
+        label: Text(label),
       ),
     );
   }
@@ -269,7 +278,7 @@ class _WideLibrary extends StatelessWidget {
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            _SortChip(library: library, height: 44),
+                            _SortChip(library: library),
                             OutlinedButton.icon(
                               onPressed: () => importFlow(context, library),
                               icon: const Icon(
@@ -760,7 +769,11 @@ class _PhoneLibrary extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        Row(children: [_SortChip(library: library)]),
+                        Row(
+                          children: [
+                            _SortChip(library: library, compact: true),
+                          ],
+                        ),
                       ],
                     ),
                   ),

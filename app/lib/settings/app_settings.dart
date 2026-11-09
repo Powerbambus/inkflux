@@ -26,6 +26,7 @@ class AppSettings {
     this.watchFolder = true,
     this.showPdfs = true,
     this.restoreTabs = true,
+    this.lastFolder = '',
     this.paperColors = const {},
     this.nextcloud = const NextcloudSettings(),
     this.sync = const SyncSettings(),
@@ -52,6 +53,10 @@ class AppSettings {
   /// Open the notes that were open at the last close again at start.
   final bool restoreTabs;
 
+  /// The folder of the library that was open last, as a storage path (empty
+  /// for the root). The library starts there again.
+  final String lastFolder;
+
   /// Paper colour mode per note, by the note's path in the storage.
   final Map<String, PaperColorMode> paperColors;
 
@@ -75,6 +80,7 @@ class AppSettings {
     bool? watchFolder,
     bool? showPdfs,
     bool? restoreTabs,
+    String? lastFolder,
     Map<String, PaperColorMode>? paperColors,
     NextcloudSettings? nextcloud,
     SyncSettings? sync,
@@ -90,6 +96,7 @@ class AppSettings {
     watchFolder: watchFolder ?? this.watchFolder,
     showPdfs: showPdfs ?? this.showPdfs,
     restoreTabs: restoreTabs ?? this.restoreTabs,
+    lastFolder: lastFolder ?? this.lastFolder,
     paperColors: paperColors ?? this.paperColors,
     nextcloud: nextcloud ?? this.nextcloud,
     sync: sync ?? this.sync,
@@ -110,6 +117,7 @@ class AppSettings {
     'watch_folder': watchFolder,
     'show_pdfs': showPdfs,
     'restore_tabs': restoreTabs,
+    'last_folder': lastFolder,
     'paper_colors': {for (final e in paperColors.entries) e.key: e.value.name},
     'nextcloud': nextcloud.toJson(),
     'sync': sync.toJson(),
@@ -137,6 +145,9 @@ class AppSettings {
       restoreTabs: json['restore_tabs'] is bool
           ? json['restore_tabs'] as bool
           : true,
+      lastFolder: json['last_folder'] is String
+          ? json['last_folder'] as String
+          : '',
       paperColors: pickEnumMap(PaperColorMode.values, json['paper_colors']),
       nextcloud: NextcloudSettings.fromJson(json['nextcloud']),
       sync: SyncSettings.fromJson(json['sync']),
