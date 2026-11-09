@@ -11,8 +11,9 @@ import 'dart:math' as math;
 import '../elements.dart';
 import 'shape_edit.dart';
 
-/// A stroke shorter than this (8 mm) is never turned into a shape.
-const _minLength = 800.0;
+/// A stroke shorter than this (5 mm, in page units of 0.01 mm) is never
+/// turned into a shape.
+const shapeMinStrokeLength = 350.0;
 
 /// How far from the ideal shape a stroke may be, as a part of the diagonal of
 /// its box, on average.
@@ -39,7 +40,7 @@ ShapeGeometry? recognizeShape(List<StrokePoint> points) {
   for (var i = 1; i < pts.length; i++) {
     length += _dist(pts[i - 1], pts[i]);
   }
-  if (length < _minLength) return null;
+  if (length < shapeMinStrokeLength) return null;
 
   final first = pts.first;
   final last = pts.last;
@@ -55,7 +56,7 @@ ShapeGeometry? recognizeShape(List<StrokePoint> points) {
     b = math.max(b, p.$2);
   }
   final diagonal = math.sqrt((r - l) * (r - l) + (b - t) * (b - t));
-  if (diagonal < _minLength / 2) return null;
+  if (diagonal < shapeMinStrokeLength / 2) return null;
 
   final candidates = <(double, ShapeGeometry)>[
     ?_fitEllipse(pts, diagonal),
@@ -106,7 +107,7 @@ ShapeGeometry? _line(
   (double, double) b,
 ) {
   final chord = _dist(a, b);
-  if (chord < _minLength) return null;
+  if (chord < shapeMinStrokeLength) return null;
   var worst = 0.0;
   for (final p in pts) {
     worst = math.max(worst, _segmentDistance(p, a, b));

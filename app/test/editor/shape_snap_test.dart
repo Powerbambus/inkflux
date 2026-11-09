@@ -74,7 +74,7 @@ void main() {
     final h = await Harness.create('synthetic-minimal.onf');
     await pumpEditor(tester, h);
     final g = await startRectangle(tester);
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 100));
     await g.up();
     await tester.pump();
     await settleSave(tester);

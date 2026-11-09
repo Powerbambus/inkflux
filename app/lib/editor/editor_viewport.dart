@@ -30,7 +30,7 @@ const _placeholderHeight = 29700;
 
 /// How long the pen has to rest at the end of a stroke to turn it into a
 /// shape, and how far (logical pixels) it may wander meanwhile.
-const _holdDelay = Duration(milliseconds: 350);
+const _holdDelay = Duration(milliseconds: 150);
 const _holdSlop = 6.0;
 
 /// Radius of the eraser in logical pixels on screen.

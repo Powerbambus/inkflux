@@ -69,6 +69,14 @@ void main() {
       expect((l.x2 - 7000).abs(), lessThan(60));
     });
 
+    test('a short line is a line from the minimum length on', () {
+      List<StrokePoint> straight(double length) => hand([
+        for (var i = 0; i <= 20; i++) (3000 + length * i / 20, 4000),
+      ], wobble: 0);
+      expect(recognizeShape(straight(shapeMinStrokeLength + 50)), isNotNull);
+      expect(recognizeShape(straight(shapeMinStrokeLength - 50)), isNull);
+    });
+
     test('a nearly horizontal line becomes exactly horizontal', () {
       final path = [
         for (var i = 0; i <= 40; i++) (3000.0 + i * 100, 5000.0 + i),
