@@ -41,9 +41,10 @@ const _eraserRadiusPx = 10.0;
 /// Input rules (from the input spike, `docs/input-spike.md`):
 ///
 /// - A stylus and the mouse draw. A finger pans and zooms, unless
-///   [ToolState.fingerDraws] is set. With the select and the text tool a
-///   finger always works on the page (lasso, move, handles, text boxes); a
-///   second finger turns it into a pinch that moves and zooms the page.
+///   [ToolState.fingerDraws] is set. With the text tool a finger always works
+///   on the page; the select tool (lasso) needs finger mode, but a finger on
+///   an active selection moves it in either mode. A second finger turns it
+///   into a pinch that moves and zooms the page.
 /// - The inverted end of a stylus, and a stylus with a side button pressed,
 ///   erase. The S Pen reports its one button as the primary stylus button
 ///   (spike, section 4); other pens use the secondary one.
@@ -346,6 +347,12 @@ class EditorViewportState extends State<EditorViewport>
 
   // Touches that navigate.
   final _touches = <int, Offset>{};
+
+  /// A finger in pen mode that went down beside the active selection: if it
+  /// lifts without having moved and without a second finger, it was a tap and
+  /// the selection is dropped. Otherwise it was a scroll or a pinch.
+  int? _tapPointer;
+  Offset _tapStart = Offset.zero;
   double _pinchStartDistance = 0;
   double _pinchStartZoom = 1;
   Offset _pinchStartWorld = Offset.zero;
@@ -980,15 +987,35 @@ class EditorViewportState extends State<EditorViewport>
   bool _draws(PointerEvent e) => switch (e.kind) {
     PointerDeviceKind.stylus || PointerDeviceKind.invertedStylus => true,
     PointerDeviceKind.mouse => e.buttons & kPrimaryMouseButton != 0,
-    PointerDeviceKind.touch => _fingerActs,
+    PointerDeviceKind.touch => _fingerActs || _touchOnSelection(e),
     _ => false,
   };
 
-  /// A single finger works on the page: always with the select and the text
-  /// tools (two fingers move and zoom), with the pens if the user chose it.
+  /// In pen mode a finger does not select, but one that lands on the active
+  /// selection (its body or a handle) still moves, resizes or rotates it.
+  /// Everywhere else it scrolls and zooms, selection or not.
+  bool _touchOnSelection(PointerEvent e) {
+    if (widget.tools.tool != EditorTool.select || !_hasSelection) return false;
+    final page = _pageAt(e.localPosition);
+    if (page < 0 || page != _selectionPage) return false;
+    final rotateAt = _rotateHandle;
+    if (rotateAt != null &&
+        (_toScreen(page, rotateAt) - e.localPosition).distance < 22) {
+      return true;
+    }
+    if (_handleAt(page, e.localPosition) != null) return true;
+    final bounds = _selectionBounds();
+    if (bounds == null) return false;
+    final at = _toPage(page, e.localPosition);
+    final slop = 12 / (_view.value.zoom * logicalPxPerCoord);
+    return bounds.inflate(slop).contains(at.dx, at.dy);
+  }
+
+  /// A single finger works on the page: with the text and laser tools, and
+  /// with the pens and the select tool if the user chose finger mode (two
+  /// fingers move and zoom).
   bool get _fingerActs =>
       widget.tools.fingerDraws ||
-      widget.tools.tool == EditorTool.select ||
       widget.tools.tool == EditorTool.text ||
       widget.tools.tool == EditorTool.laser;
 
@@ -1039,6 +1066,14 @@ class EditorViewportState extends State<EditorViewport>
       _beginPen(e);
     } else if (e.kind == PointerDeviceKind.touch) {
       _touches[e.pointer] = e.localPosition;
+      if (_touches.length == 1 &&
+          widget.tools.tool == EditorTool.select &&
+          _hasSelection) {
+        _tapPointer = e.pointer;
+        _tapStart = e.localPosition;
+      } else {
+        _tapPointer = null;
+      }
       _restartTouchGesture();
     }
   }
@@ -1858,6 +1893,10 @@ class EditorViewportState extends State<EditorViewport>
       return;
     }
     if (_touches.containsKey(e.pointer)) {
+      if (_tapPointer != null &&
+          (e.localPosition - _tapStart).distance > kTouchSlop) {
+        _tapPointer = null;
+      }
       _touches[e.pointer] = e.localPosition;
       _updateTouchGesture(e.delta);
     }
@@ -1883,6 +1922,8 @@ class EditorViewportState extends State<EditorViewport>
       }
       _endPen();
     } else if (_touches.remove(e.pointer) != null) {
+      if (_tapPointer == e.pointer) clearSelection();
+      _tapPointer = null;
       _restartTouchGesture();
     }
   }
@@ -1903,6 +1944,7 @@ class EditorViewportState extends State<EditorViewport>
       }
       _endPen();
     } else if (_touches.remove(e.pointer) != null) {
+      _tapPointer = null;
       _restartTouchGesture();
     }
   }

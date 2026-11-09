@@ -72,6 +72,8 @@ void main() {
     await tester.pump();
     final t = textsOnPage(tester).single;
     await pickTool(tester, 'select');
+    await tester.tap(find.byKey(const Key('finger-toggle')));
+    await tester.pump();
     // A tap selects.
     final tap = await finger(tester, onScreen(tester, t, 0.5, 0.5));
     await tap.up();
@@ -103,6 +105,115 @@ void main() {
     await lasso.up();
     await tester.pump();
     expect(find.text('1 element selected'), findsOneWidget);
+  });
+
+  Future<TextElement> placeText(WidgetTester tester) async {
+    await pickTool(tester, 'text');
+    final g = await finger(tester, onPage(tester, 150, 200));
+    await g.up();
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('text-field')), 'Stay');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('text-done')));
+    await tester.pump();
+    return textsOnPage(tester).single;
+  }
+
+  testWidgets('in pen mode a finger does not select', (tester) async {
+    await start(tester);
+    final t = await placeText(tester);
+    await pickTool(tester, 'select');
+    final tap = await finger(tester, onScreen(tester, t, 0.5, 0.5));
+    await tap.up();
+    await tester.pump();
+    expect(find.byKey(const Key('selection-bar')), findsNothing);
+    final area = tester.getRect(find.byType(EditorViewport));
+    final lasso = await finger(tester, area.topLeft + const Offset(30, 30));
+    for (final p in [
+      area.topRight + const Offset(-30, 30),
+      area.bottomRight - const Offset(30, 30),
+      area.bottomLeft + const Offset(30, -30),
+    ]) {
+      await lasso.moveTo(p);
+    }
+    await lasso.up();
+    await tester.pump();
+    expect(find.byKey(const Key('selection-bar')), findsNothing);
+  });
+
+  testWidgets('with a selection a finger scrolls outside it, moves inside', (
+    tester,
+  ) async {
+    await start(tester);
+    final t = await placeText(tester);
+    await pickTool(tester, 'select');
+    // Select with the stylus.
+    final at = onScreen(tester, t, 0.5, 0.5);
+    final pen = await tester.startGesture(at, kind: PointerDeviceKind.stylus);
+    await pen.up();
+    await tester.pump();
+    expect(find.text('1 element selected'), findsOneWidget);
+    final state = tester.state<EditorViewportState>(
+      find.byType(EditorViewport),
+    );
+    // A finger on the selection moves it.
+    final inside = onScreen(tester, t, 0.5, 0.5);
+    final drag = await finger(tester, inside);
+    for (var i = 1; i <= 5; i++) {
+      await drag.moveTo(inside - Offset(10.0 * i, 8.0 * i));
+    }
+    await drag.up();
+    await tester.pump();
+    expect(textsOnPage(tester).single.x, lessThan(t.x));
+    final moved = textsOnPage(tester).single;
+    // Zoom in so that the page can be scrolled (far from the selection).
+    final c = onPage(tester, 450, 650);
+    final a = await finger(tester, c - const Offset(20, 0));
+    final b = await finger(tester, c + const Offset(20, 0));
+    await a.moveTo(c - const Offset(80, 0));
+    await b.moveTo(c + const Offset(80, 0));
+    await a.up();
+    await b.up();
+    await tester.pump();
+    expect(state.zoom, greaterThan(1));
+    expect(find.text('1 element selected'), findsOneWidget);
+    // A finger away from the selection scrolls the page.
+    final origin = state.pageToScreen(0, Offset.zero);
+    final from = onPage(tester, 400, 600);
+    final scroll = await finger(tester, from);
+    for (var i = 1; i <= 5; i++) {
+      await scroll.moveTo(from + Offset(0, -20.0 * i));
+    }
+    await scroll.up();
+    await tester.pump();
+    expect(state.pageToScreen(0, Offset.zero), isNot(origin));
+    expect(find.text('1 element selected'), findsOneWidget);
+    expect(textsOnPage(tester).single.y, moved.y);
+  });
+
+  testWidgets('in pen mode a tap beside the selection drops it', (
+    tester,
+  ) async {
+    await start(tester);
+    final t = await placeText(tester);
+    await pickTool(tester, 'select');
+    final at = onScreen(tester, t, 0.5, 0.5);
+    final pen = await tester.startGesture(at, kind: PointerDeviceKind.stylus);
+    await pen.up();
+    await tester.pump();
+    expect(find.text('1 element selected'), findsOneWidget);
+    // A finger that scrolls keeps it.
+    final from = onPage(tester, 400, 600);
+    final scroll = await finger(tester, from);
+    await scroll.moveTo(from + const Offset(0, -60));
+    await scroll.up();
+    await tester.pump();
+    expect(find.text('1 element selected'), findsOneWidget);
+    // A tap of a finger drops it.
+    final tap = await finger(tester, onPage(tester, 400, 600));
+    await tap.up();
+    await tester.pump();
+    expect(find.byKey(const Key('selection-bar')), findsNothing);
   });
 
   testWidgets('two fingers move and zoom with the select tool', (tester) async {
