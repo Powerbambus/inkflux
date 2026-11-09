@@ -251,8 +251,6 @@
   "selectionPaste": "Einfügen",
   "selectionDuplicate": "Duplizieren",
   "pasteNotPossible": "Diese Seite lässt sich nicht ändern, deshalb kann nichts eingefügt werden.",
-  "selectionRotateLeft": "Um 90 Grad nach links drehen",
-  "selectionRotateRight": "Um 90 Grad nach rechts drehen",
   "selectionClear": "Auswahl aufheben",
   "toolImage": "Bild",
   "imageNotSupported": "Diese Datei ist kein Bild, das sich hinzufügen lässt.",

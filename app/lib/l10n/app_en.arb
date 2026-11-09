@@ -1305,14 +1305,6 @@
   "@pasteNotPossible": {
     "description": "Message when pasting on a read-only page."
   },
-  "selectionRotateLeft": "Rotate left by 90 degrees",
-  "@selectionRotateLeft": {
-    "description": "Tooltip of the button that turns the selected ink a quarter turn counterclockwise."
-  },
-  "selectionRotateRight": "Rotate right by 90 degrees",
-  "@selectionRotateRight": {
-    "description": "Tooltip of the button that turns the selected ink a quarter turn clockwise."
-  },
   "selectionClear": "Clear selection",
   "@selectionClear": {
     "description": "Button that ends the selection."

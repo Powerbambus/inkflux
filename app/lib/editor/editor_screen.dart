@@ -1274,24 +1274,6 @@ class _EditorScreenState extends State<EditorScreen>
                       InkIcons.duplicateSelection,
                       _duplicateSelection,
                     ),
-                    if (info.rotatable) ...[
-                      button(
-                        'selection-rotate-left',
-                        l10n.selectionRotateLeft,
-                        InkIcons.rotateLeft,
-                        viewport == null
-                            ? null
-                            : () => viewport.rotateSelection(-9000),
-                      ),
-                      button(
-                        'selection-rotate-right',
-                        l10n.selectionRotateRight,
-                        InkIcons.rotateRight,
-                        viewport == null
-                            ? null
-                            : () => viewport.rotateSelection(9000),
-                      ),
-                    ],
                     if (info.ink)
                       button(
                         'selection-style',

@@ -34,6 +34,11 @@ const _placeholderHeight = 29700;
 const _holdDelay = Duration(milliseconds: 150);
 const _holdSlop = 6.0;
 
+/// The rotation locks onto multiples of this many degrees (0, 45, 90, ...)
+/// when it is closer than the tolerance.
+const _rotateSnapStep = 45.0;
+const _rotateSnapTolerance = 4.0;
+
 /// Radius of the eraser in logical pixels on screen.
 const _eraserRadiusPx = 10.0;
 
@@ -116,7 +121,6 @@ class SelectionInfo {
     this.cropped = false,
     this.text = false,
     this.ink = false,
-    this.rotatable = false,
     this.color,
     this.width,
     this.highlighterOnly = false,
@@ -124,9 +128,6 @@ class SelectionInfo {
 
   /// The selection holds ink, whose colour and width can be changed.
   final bool ink;
-
-  /// The selection is ink only, so it can be turned.
-  final bool rotatable;
 
   /// The colour and the width of the selected ink, if they are all the same.
   final InkColor? color;
@@ -161,7 +162,6 @@ class SelectionInfo {
       other.cropped == cropped &&
       other.text == text &&
       other.ink == ink &&
-      other.rotatable == rotatable &&
       other.color == color &&
       other.width == width &&
       other.highlighterOnly == highlighterOnly;
@@ -174,7 +174,6 @@ class SelectionInfo {
     cropped,
     text,
     ink,
-    rotatable,
     color,
     width,
     highlighterOnly,
@@ -216,6 +215,7 @@ class _SelectionView {
     required this.handles,
     required this.shapeHandles,
     required this.rotateHandle,
+    required this.rotationDegrees,
     required this.dropPage,
     required this.dropBounds,
     required this.cropping,
@@ -242,6 +242,10 @@ class _SelectionView {
 
   /// The handle that turns selected ink, in page positions.
   final Offset? rotateHandle;
+
+  /// How far the selection is turned while the handle is dragged, in degrees
+  /// clockwise; null when it is not being turned.
+  final double? rotationDegrees;
   final bool cropping;
   final int lassoPage;
   final List<Offset>? lasso;
@@ -398,6 +402,10 @@ class EditorViewportState extends State<EditorViewport>
   /// that point at the start.
   bool _rotating = false;
   List<Ink> _rotStart = const [];
+  double _rotDegrees = 0;
+
+  /// The grid angle the rotation is locked onto, if it is.
+  double? _rotSnapKey;
   Offset _rotCenter = Offset.zero;
   double _rotFrom = 0;
   Offset _moveStart = Offset.zero;
@@ -579,7 +587,6 @@ class EditorViewportState extends State<EditorViewport>
       cropping: _cropping,
       cropped: _singleImage && _selAssets.first.crop != null,
       ink: _selection.isNotEmpty,
-      rotatable: _inkOnly,
       color:
           _selection.isNotEmpty &&
               _selection.every((i) => i.color == _selection.first.color)
@@ -661,24 +668,6 @@ class EditorViewportState extends State<EditorViewport>
     clearSelection();
   }
 
-  /// Turns the selected ink by [angle] (hundredths of a degree, clockwise)
-  /// around the middle of the selection, as one undo step.
-  void rotateSelection(int angle) {
-    if (!_inkOnly) return;
-    final b = boundsOfAll(_selection)!;
-    widget.editor.beginGroup('Rotate');
-    _selection = widget.editor.rotateInk(
-      _selectionPage,
-      _selection,
-      angle,
-      (b.left + b.right) / 2,
-      (b.top + b.bottom) / 2,
-    );
-    widget.editor.endGroup();
-    _publish();
-    _live.bump();
-  }
-
   /// Where the rotate handle of the selected ink is, in page positions: above
   /// the middle of the top edge of the selection.
   Offset? get _rotateHandle {
@@ -686,7 +675,7 @@ class EditorViewportState extends State<EditorViewport>
     final b = boundsOfAll(_selection)!;
     return Offset(
       (b.left + b.right) / 2,
-      b.top - 28 / (_view.value.zoom * logicalPxPerCoord),
+      b.top - 36 / (_view.value.zoom * logicalPxPerCoord),
     );
   }
 
@@ -796,6 +785,18 @@ class EditorViewportState extends State<EditorViewport>
   /// Where the point [at] (coord units) of page [pageIndex] is on screen,
   /// relative to the viewport.
   Offset pageToScreen(int pageIndex, Offset at) => _toScreen(pageIndex, at);
+
+  /// The angle shown while the rotate button is dragged, else null.
+  @visibleForTesting
+  double? get rotationShown => _rotating ? _rotDegrees : null;
+
+  /// Where the rotate button of the selection is on screen, relative to the
+  /// viewport; null if the selection cannot be turned.
+  @visibleForTesting
+  Offset? get rotateHandleOnScreen {
+    final at = _rotateHandle;
+    return at == null ? null : _toScreen(_selectionPage, at);
+  }
 
   /// The center of the view on page [pageIndex] in coord units, kept on the
   /// page: where a new picture goes.
@@ -1010,7 +1011,7 @@ class EditorViewportState extends State<EditorViewport>
     if (page < 0 || page != _selectionPage) return false;
     final rotateAt = _rotateHandle;
     if (rotateAt != null &&
-        (_toScreen(page, rotateAt) - e.localPosition).distance < 22) {
+        (_toScreen(page, rotateAt) - e.localPosition).distance < 28) {
       return true;
     }
     if (_handleAt(page, e.localPosition) != null) return true;
@@ -1330,10 +1331,12 @@ class EditorViewportState extends State<EditorViewport>
     final at = _toPage(page, screen);
     final rotateAt = page == _selectionPage ? _rotateHandle : null;
     if (rotateAt != null &&
-        (_toScreen(page, rotateAt) - screen).distance < 22) {
+        (_toScreen(page, rotateAt) - screen).distance < 28) {
       final b = boundsOfAll(_selection)!;
       _rotating = true;
       _rotStart = _selection;
+      _rotDegrees = 0;
+      _rotSnapKey = null;
       _rotCenter = Offset((b.left + b.right) / 2, (b.top + b.bottom) / 2);
       _rotFrom = (at - _rotCenter).direction;
       widget.editor.beginGroup('Rotate');
@@ -1380,10 +1383,27 @@ class EditorViewportState extends State<EditorViewport>
       final at = _toPage(_selectionPage, screen);
       var degrees = (at - _rotCenter).direction - _rotFrom;
       degrees = degrees * 180 / math.pi;
-      // Free by default; with Shift held the angle steps by 15 degrees.
+      degrees = ((degrees + 180) % 360 + 360) % 360 - 180;
       if (HardwareKeyboard.instance.isShiftPressed) {
+        // With Shift held the angle steps by 15 degrees.
         degrees = (degrees / 15).round() * 15.0;
+      } else {
+        // The angle locks onto the grid when it comes close, and is free
+        // again as soon as it is moved further away than the tolerance. It
+        // is the angle turned in this drag; the ink has no angle of its own.
+        final grid = (degrees / _rotateSnapStep).round() * _rotateSnapStep;
+        if ((degrees - grid).abs() <= _rotateSnapTolerance) {
+          degrees = grid;
+          final key = ((grid % 360) + 360) % 360;
+          if (_rotSnapKey != key) {
+            _rotSnapKey = key;
+            HapticFeedback.selectionClick();
+          }
+        } else {
+          _rotSnapKey = null;
+        }
       }
+      _rotDegrees = degrees;
       _selection = widget.editor.rotateInk(
         _selectionPage,
         _selection,
@@ -2100,6 +2120,7 @@ class EditorViewportState extends State<EditorViewport>
                         )
                       : null,
                   rotateHandle: _rotateHandle,
+                  rotationDegrees: _rotating ? _rotDegrees : null,
                   dropPage: _dropPage,
                   dropBounds: _dropBounds,
                   textDrag: _textDrag,
@@ -2400,14 +2421,71 @@ class _EditorPainter extends CustomPainter {
         ..color = accent
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5 * px;
+      // A filled round button with a turning arrow in it, so that it reads as
+      // "rotate" without a label.
+      final r = 13 * px;
+      final arrow = Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8 * px
+        ..strokeCap = StrokeCap.round;
+      final ar = 6 * px;
+      final tip =
+          rotateHandle + Offset(ar * math.cos(-0.3), ar * math.sin(-0.3));
       canvas
         ..drawLine(
           Offset((selBounds.left + selBounds.right) / 2, selBounds.top),
-          rotateHandle,
+          rotateHandle + Offset(0, r),
           stem,
         )
-        ..drawCircle(rotateHandle, 7 * px, Paint()..color = Colors.white)
-        ..drawCircle(rotateHandle, 7 * px, stem);
+        ..drawCircle(
+          rotateHandle + Offset(0, 1.5 * px),
+          r,
+          Paint()..color = const Color(0x33000000),
+        )
+        ..drawCircle(rotateHandle, r, Paint()..color = accent)
+        ..drawCircle(
+          rotateHandle,
+          r,
+          Paint()
+            ..color = Colors.white
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5 * px,
+        )
+        ..drawArc(
+          Rect.fromCircle(center: rotateHandle, radius: ar),
+          -0.3,
+          4.7,
+          false,
+          arrow,
+        )
+        ..drawLine(tip, tip + Offset(3.2 * px, -2.6 * px), arrow)
+        ..drawLine(tip, tip + Offset(-2.4 * px, -3.4 * px), arrow);
+      final degrees = sel.rotationDegrees;
+      if (degrees != null) {
+        final label = TextPainter(
+          text: TextSpan(
+            text: '${degrees.round()}\u00B0',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 14 * px,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final box = Rect.fromCenter(
+          center: rotateHandle - Offset(0, r + 16 * px),
+          width: label.width + 16 * px,
+          height: label.height + 8 * px,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(box, Radius.circular(box.height / 2)),
+          Paint()..color = const Color(0xE6202020),
+        );
+        label.paint(canvas, box.center - Offset(label.width, label.height) / 2);
+        label.dispose();
+      }
     }
     final drop = sel.dropBounds;
     if (sel.dropPage == i && drop != null) {
