@@ -216,6 +216,47 @@ void main() {
     expect(find.byKey(const Key('selection-bar')), findsNothing);
   });
 
+  testWidgets('a scroll glides on, and a new finger stops it', (tester) async {
+    await start(tester);
+    final state = tester.state<EditorViewportState>(
+      find.byType(EditorViewport),
+    );
+    // Zoom in so that the page can be scrolled.
+    final c = tester.getCenter(find.byType(EditorViewport));
+    final a = await finger(tester, c - const Offset(20, 0));
+    final b = await finger(tester, c + const Offset(20, 0));
+    await a.moveTo(c - const Offset(120, 0));
+    await b.moveTo(c + const Offset(120, 0));
+    await a.up();
+    await b.up();
+    await tester.pump(const Duration(seconds: 3));
+    final from = c + const Offset(0, 100);
+    final g = await finger(tester, from);
+    for (var i = 1; i <= 6; i++) {
+      await g.moveTo(
+        from + Offset(0, 25.0 * i),
+        timeStamp: Duration(milliseconds: 10 * i),
+      );
+    }
+    final atRelease = state.pageToScreen(0, Offset.zero);
+    await g.up(timeStamp: const Duration(milliseconds: 70));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final gliding = state.pageToScreen(0, Offset.zero);
+    expect(gliding.dy, greaterThan(atRelease.dy));
+    // A finger on the page stops the glide.
+    final stop = await finger(tester, c);
+    await tester.pump();
+    final stopped = state.pageToScreen(0, Offset.zero);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(state.pageToScreen(0, Offset.zero), stopped);
+    await stop.up();
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('two fingers move and zoom with the select tool', (tester) async {
     await start(tester);
     await pickTool(tester, 'select');

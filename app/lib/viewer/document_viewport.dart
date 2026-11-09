@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:inkflux_core/inkflux_core.dart';
 
+import '../fling.dart';
 import '../render/asset_renderer.dart';
 import '../render/page_render_cache.dart';
 import '../render/page_renderer.dart';
@@ -69,7 +70,11 @@ class _PageBox {
   final double height;
 }
 
-class _DocumentViewportState extends State<DocumentViewport> {
+class _DocumentViewportState extends State<DocumentViewport>
+    with SingleTickerProviderStateMixin {
+  late final Fling _fling = Fling(vsync: this, apply: _flingBy);
+  bool _zoomed = false;
+
   late List<_PageBox> _boxes;
   late double _contentWidth;
   late double _contentHeight;
@@ -98,6 +103,7 @@ class _DocumentViewportState extends State<DocumentViewport> {
 
   @override
   void dispose() {
+    _fling.dispose();
     _view.dispose();
     super.dispose();
   }
@@ -173,6 +179,13 @@ class _DocumentViewportState extends State<DocumentViewport> {
     }
   }
 
+  /// Moves the view for the glide after a scroll; returns how far it moved.
+  Offset _flingBy(Offset delta) {
+    final v = _view.value;
+    _set(v.zoom, v.offset + delta);
+    return _view.value.offset - v.offset;
+  }
+
   void _zoomAround(Offset focal, double factor) {
     final v = _view.value;
     final world = (focal - v.offset) / v.zoom;
@@ -201,13 +214,24 @@ class _DocumentViewportState extends State<DocumentViewport> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onScaleStart: (d) {
+              _fling.stop();
+              _zoomed = false;
               _startZoom = _view.value.zoom;
               _startFocalWorld =
                   (d.localFocalPoint - _view.value.offset) / _startZoom;
             },
             onScaleUpdate: (d) {
+              if (d.pointerCount > 1 || (d.scale - 1).abs() > 0.01) {
+                _zoomed = true;
+              }
               final zoom = (_startZoom * d.scale).clamp(_minZoom, _maxZoom);
               _set(zoom, d.localFocalPoint - _startFocalWorld * zoom);
+            },
+            onScaleEnd: (d) {
+              // A one-finger scroll glides on; a pinch does not.
+              if (!_zoomed && d.pointerCount == 0) {
+                _fling.start(d.velocity.pixelsPerSecond);
+              }
             },
             child: ClipRect(
               child: CustomPaint(

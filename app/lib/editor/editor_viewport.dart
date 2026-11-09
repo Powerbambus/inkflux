@@ -10,6 +10,7 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart';
 import 'package:inkflux_core/inkflux_core.dart';
 
+import '../fling.dart';
 import '../render/asset_renderer.dart';
 import '../render/ink_renderer.dart';
 import '../render/units.dart';
@@ -335,7 +336,7 @@ class _View {
 }
 
 class EditorViewportState extends State<EditorViewport>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late List<_PageBox> _boxes;
   late double _contentWidth;
   late double _contentHeight;
@@ -347,6 +348,7 @@ class EditorViewportState extends State<EditorViewport>
 
   // Touches that navigate.
   final _touches = <int, Offset>{};
+  late final Fling _fling = Fling(vsync: this, apply: _flingBy);
 
   /// A finger in pen mode that went down beside the active selection: if it
   /// lifts without having moved and without a second finger, it was a tap and
@@ -836,6 +838,7 @@ class EditorViewportState extends State<EditorViewport>
     widget.tools.removeListener(_onTool);
     _view.removeListener(_reportView);
     _holdTimer?.cancel();
+    _fling.dispose();
     _laserTicker?.dispose();
     _view.dispose();
     _live.dispose();
@@ -887,6 +890,13 @@ class EditorViewportState extends State<EditorViewport>
   void _setByUser(double zoom, Offset offset) {
     _forcedPage = null;
     _set(zoom, offset);
+  }
+
+  /// Moves the view for the glide after a scroll; returns how far it moved.
+  Offset _flingBy(Offset delta) {
+    final v = _view.value;
+    _setByUser(v.zoom, v.offset + delta);
+    return _view.value.offset - v.offset;
   }
 
   void _set(double zoom, Offset offset) {
@@ -1026,6 +1036,9 @@ class EditorViewportState extends State<EditorViewport>
           e.buttons & (kPrimaryStylusButton | kSecondaryStylusButton) != 0);
 
   void _onDown(PointerDownEvent e) {
+    _fling
+      ..stop()
+      ..reset();
     if (e.kind == PointerDeviceKind.mouse &&
         e.buttons & kMiddleMouseButton != 0) {
       _panPointer = e.pointer;
@@ -1898,7 +1911,7 @@ class EditorViewportState extends State<EditorViewport>
         _tapPointer = null;
       }
       _touches[e.pointer] = e.localPosition;
-      _updateTouchGesture(e.delta);
+      _updateTouchGesture(e.delta, e.timeStamp);
     }
   }
 
@@ -1921,9 +1934,17 @@ class EditorViewportState extends State<EditorViewport>
         _commit(live);
       }
       _endPen();
-    } else if (_touches.remove(e.pointer) != null) {
+    } else if (_touches.containsKey(e.pointer)) {
+      // The last finger leaving a scroll lets the page glide on.
+      final scrolled = _touches.length == 1;
+      _touches.remove(e.pointer);
       if (_tapPointer == e.pointer) clearSelection();
       _tapPointer = null;
+      if (scrolled) {
+        _fling.release(e.timeStamp);
+      } else {
+        _fling.reset();
+      }
       _restartTouchGesture();
     }
   }
@@ -1945,6 +1966,7 @@ class EditorViewportState extends State<EditorViewport>
       _endPen();
     } else if (_touches.remove(e.pointer) != null) {
       _tapPointer = null;
+      _fling.reset();
       _restartTouchGesture();
     }
   }
@@ -2001,8 +2023,9 @@ class EditorViewportState extends State<EditorViewport>
     return (a, it.current);
   }
 
-  void _updateTouchGesture(Offset delta) {
+  void _updateTouchGesture(Offset delta, Duration at) {
     if (_touches.length == 1) {
+      _fling.track(delta, at);
       final v = _view.value;
       _setByUser(v.zoom, v.offset + delta);
     } else if (_touches.length >= 2) {
