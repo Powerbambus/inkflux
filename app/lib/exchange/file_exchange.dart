@@ -92,8 +92,24 @@ class PlatformFileExchange implements FileExchange {
   @override
   Stream<IncomingNote> get incoming => _incoming.stream;
 
+  /// Android: the system picker through MainActivity. The `file_selector`
+  /// plugin copies the file on the main thread, which kills the app for a
+  /// provider that downloads on open (Nextcloud). Null if cancelled; throws
+  /// a [PlatformException] if the file cannot be read.
+  Future<PickedNote?> _pickOnAndroid(List<String> mimeTypes) async {
+    final map = await _channel.invokeMethod<Object?>('pickFile', {
+      'mimeTypes': mimeTypes,
+    });
+    if (map is! Map) return null;
+    final name = map['name'];
+    final path = map['path'];
+    if (name is! String || path is! String) return null;
+    return PickedNote(name: name, read: () => _readAndDelete(path));
+  }
+
   @override
   Future<PickedNote?> pickNote() async {
+    if (Platform.isAndroid) return _pickOnAndroid(const []);
     // Android has no file type for `.onf`, so a filter by extension would
     // hide every file there; all files are offered and the content is
     // checked after the pick.
@@ -109,6 +125,7 @@ class PlatformFileExchange implements FileExchange {
 
   @override
   Future<PickedNote?> pickPdf() async {
+    if (Platform.isAndroid) return _pickOnAndroid(const ['application/pdf']);
     final file = await selector.openFile(
       acceptedTypeGroups: const [
         selector.XTypeGroup(
@@ -125,6 +142,7 @@ class PlatformFileExchange implements FileExchange {
 
   @override
   Future<PickedNote?> pickImage() async {
+    if (Platform.isAndroid) return _pickOnAndroid(const ['image/*']);
     final file = await selector.openFile(
       acceptedTypeGroups: const [
         selector.XTypeGroup(
@@ -172,22 +190,21 @@ class PlatformFileExchange implements FileExchange {
     final name = map['name'];
     final path = map['path'];
     if (name is! String || path is! String) return null;
-    return IncomingNote(
-      name: name,
-      read: () async {
-        final file = File(path);
-        try {
-          return await file.readAsBytes();
-        } finally {
-          // The copy was made only for this hand-over.
-          try {
-            await file.delete();
-          } on FileSystemException {
-            // Left for the system to clean up with the cache.
-          }
-        }
-      },
-    );
+    return IncomingNote(name: name, read: () => _readAndDelete(path));
+  }
+
+  Future<Uint8List> _readAndDelete(String path) async {
+    final file = File(path);
+    try {
+      return await file.readAsBytes();
+    } finally {
+      // The copy was made only for this hand-over.
+      try {
+        await file.delete();
+      } on FileSystemException {
+        // Left for the system to clean up with the cache.
+      }
+    }
   }
 }
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package dev.heinestudios.inkflux
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -11,6 +12,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.Executors
 
 /**
  * Hands single files between InkFlux and other apps:
@@ -18,6 +20,10 @@ import java.util.UUID
  * - "Open with": an ACTION_VIEW intent for a `.onf` file is copied into the
  *   cache and its name and path are given to Dart (`initialIncoming` for the
  *   intent that started the app, `incoming` for later ones).
+ * - Picking: `pickFile` opens the system document picker and copies the chosen
+ *   file into the cache on a background thread. Providers such as Nextcloud
+ *   download the file when it is opened, which is not allowed on the main
+ *   thread (the file_selector plugin did that and crashed the app).
  * - Export: `shareFile` writes the bytes to the cache and opens the system
  *   share sheet. This is a temporary stand-in for a "Save as" dialog
  *   (see docs/android-storage.md and the milestone 5a report).
@@ -25,6 +31,8 @@ import java.util.UUID
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var pending: Map<String, String>? = null
+    private var pickResult: MethodChannel.Result? = null
+    private val worker = Executors.newSingleThreadExecutor()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -37,6 +45,7 @@ class MainActivity : FlutterActivity() {
                     pending = null
                     result.success(file)
                 }
+                "pickFile" -> startPick(call.argument<List<String>>("mimeTypes"), result)
                 "shareFile" -> {
                     val name = call.argument<String>("name")
                     val bytes = call.argument<ByteArray>("bytes")
@@ -55,6 +64,59 @@ class MainActivity : FlutterActivity() {
             }
         }
         channel = ch
+    }
+
+    private fun startPick(mimeTypes: List<String>?, result: MethodChannel.Result) {
+        if (pickResult != null) {
+            result.error("busy", "A file is being picked already", null)
+            return
+        }
+        val types = mimeTypes?.filter { it.isNotBlank() }.orEmpty()
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = if (types.size == 1) types[0] else "*/*"
+            if (types.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
+        }
+        pickResult = result
+        try {
+            startActivityForResult(intent, PICK_REQUEST)
+        } catch (e: Exception) {
+            pickResult = null
+            result.error("pick_failed", e.message, null)
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != PICK_REQUEST) {
+            super.onActivityResult(requestCode, resultCode, data)
+            return
+        }
+        val result = pickResult ?: return
+        pickResult = null
+        val uri = data?.data
+        if (resultCode != Activity.RESULT_OK || uri == null) {
+            result.success(null)
+            return
+        }
+        // Reading a content URI may mean a download (Nextcloud), so it must
+        // not happen on the main thread. Any failure goes back to Dart as an
+        // error; nothing may escape and end the app.
+        worker.execute {
+            try {
+                val name = displayName(uri) ?: "file"
+                val dir = File(cacheDir, "incoming/" + UUID.randomUUID())
+                dir.mkdirs()
+                val target = File(dir, safeName(name))
+                val input = contentResolver.openInputStream(uri)
+                    ?: throw java.io.IOException("The provider gave no data")
+                input.use { it -> target.outputStream().use { out -> it.copyTo(out) } }
+                val map = mapOf("name" to name, "path" to target.absolutePath)
+                runOnUiThread { result.success(map) }
+            } catch (e: Throwable) {
+                runOnUiThread { result.error("read_failed", e.message, null) }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -120,5 +182,6 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val CHANNEL = "dev.heinestudios.inkflux/exchange"
+        private const val PICK_REQUEST = 7421
     }
 }
