@@ -32,6 +32,9 @@ const patternSwatches = [
   InkColor(255, 255, 255, 255),
 ];
 
+/// Which pages a change of the background is for.
+enum PageScope { thisPage, allPages, newPages }
+
 /// Pattern spacing in coord units (1/100 mm) when the page had none.
 int defaultSpacing(BackgroundKind kind) =>
     kind == BackgroundKind.ruled ? 800 : 500;
@@ -67,7 +70,7 @@ class PageSettingsSheet extends StatefulWidget {
 class _PageSettingsSheetState extends State<PageSettingsSheet> {
   late PageBackground _draft;
   late final PageBackground _original;
-  bool _all = false;
+  PageScope _scope = PageScope.thisPage;
   bool _spacingTouched = false;
 
   EditablePage get _page => widget.editor.pages[widget.pageIndex];
@@ -108,13 +111,17 @@ class _PageSettingsSheetState extends State<PageSettingsSheet> {
 
   void _apply() {
     final editor = widget.editor;
-    final targets = _all
-        ? [
-            for (var i = 0; i < editor.pages.length; i++)
-              if (editor.pages[i].isEditable) i,
-          ]
-        : [widget.pageIndex];
+    final targets = switch (_scope) {
+      PageScope.thisPage => [widget.pageIndex],
+      PageScope.allPages => [
+        for (var i = 0; i < editor.pages.length; i++)
+          if (editor.pages[i].isEditable) i,
+      ],
+      PageScope.newPages => const <int>[],
+    };
     editor.setBackground(targets, _draft);
+    // Pages added later follow a change of the whole document.
+    if (_scope != PageScope.thisPage) editor.newPageBackground = _draft;
     Navigator.of(context).pop();
   }
 
@@ -214,14 +221,32 @@ class _PageSettingsSheetState extends State<PageSettingsSheet> {
                     : null,
               ),
             ],
-            if (widget.editor.pages.length > 1)
-              SwitchListTile(
-                key: const Key('page-all'),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                title: Text(l10n.pageSettingsAllPages),
-                value: _all,
-                onChanged: editable ? (v) => setState(() => _all = v) : null,
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<PageScope>(
+                key: const Key('page-scope'),
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: PageScope.thisPage,
+                    label: Text(l10n.pageScopeThisPage),
+                  ),
+                  ButtonSegment(
+                    value: PageScope.allPages,
+                    label: Text(l10n.pageScopeAllPages),
+                  ),
+                  ButtonSegment(
+                    value: PageScope.newPages,
+                    label: Text(l10n.pageScopeNewPages),
+                  ),
+                ],
+                selected: {_scope},
+                onSelectionChanged: editable
+                    ? (s) => setState(() => _scope = s.single)
+                    : null,
               ),
+            ),
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,

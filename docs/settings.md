@@ -70,7 +70,7 @@ Scope is "app" for every table in this section. Keys are the names in
 
 | key | type | allowed values | default | scope | status | description |
 |---|---|---|---|---|---|---|
-| `new_notes.paper` | enum | `followsTheme`, `light`, `dark`, `blank`, `grid`, `lined`, `dotted` | `followsTheme` | app | v1 | Paper of a new note. `followsTheme`, `light` and `dark` give blank paper with that color mode (`auto`, `light`, `dark`); `blank`, `grid`, `lined` and `dotted` give that pattern on paper that follows the theme. The dialog can still change everything per note. |
+| `new_notes.paper` | enum | `followsTheme`, `light`, `dark`, `blank`, `grid`, `lined`, `dotted` | `followsTheme` | app | v1 | Paper of a new note. `followsTheme`, `light` and `dark` give blank paper with that color mode (`auto`, `light`, `dark`); `blank`, `grid`, `lined` and `dotted` give that pattern on paper that follows the theme. The dialog can still change everything per note. The pattern is also the start value of the paper choice when a note is made from a PDF. |
 | `new_notes.format` | enum | `a4`, `a5`, `letter` | `a4` | app | v1 | Page size of a new note. |
 | `new_notes.orientation` | enum | `portrait`, `landscape` | `portrait` | app | v1 | Orientation of the first page of a new note. |
 
@@ -124,6 +124,7 @@ them through the format layer only.
 |---|---|---|---|---|---|---|
 | page `background` (`type`, `color`, `foreground_color`, `spacing`) | object | `blank`, `ruled`, `grid`, `dotted` and colors | written by the new-note builder: light paper | document | v1 | Paper of a page. The spec has no value "auto" (see section 6). |
 | page `width`, `height` | int | 1 to 2147483647 coord units (1/100 mm) | from `new_notes.format` and `new_notes.orientation` | document | v1 | Page format. Orientation is not a field: it follows from width and height (Section 6). |
+| page background scope | UI choice | this page, all pages, new pages | this page | document | v1 | The page settings sheet changes one page, all existing pages (new pages follow), or only pages added later. The default for new pages lasts while the note is open; it is not stored in the file (SPEC-FINDINGS F48). |
 | page order and content | data | | | document | v1 | Content of the note, not a setting. |
 
 ## 4. Where each setting is persisted

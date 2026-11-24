@@ -89,7 +89,7 @@ void main() {
       await chooseFromMenu(tester, 'Page settings');
       await tester.tap(find.text('Dots'));
       await tester.pump();
-      await tester.tap(find.byKey(const Key('page-all')));
+      await tester.tap(find.text('All pages'));
       await tester.pump();
       await tester.tap(find.byKey(const Key('page-apply')));
       await tester.pumpAndSettle();
@@ -99,6 +99,26 @@ void main() {
         doc.pages.map((p) => p.content!.background.kind),
         everyElement(BackgroundKind.dotted),
       );
+    });
+
+    testWidgets('can apply to new pages only', (tester) async {
+      final h = await Harness.create('synthetic-minimal.onf');
+      await pumpEditor(tester, h);
+      await chooseFromMenu(tester, 'Page settings');
+      await tester.tap(find.text('Dots'));
+      await tester.pump();
+      await tester.tap(find.text('New pages'));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('page-apply')));
+      await tester.pumpAndSettle();
+      await chooseFromMenu(tester, 'Add page');
+      await settleSave(tester);
+      final doc = await savedDocument(h);
+      expect(
+        doc.pages[0].content!.background.kind,
+        isNot(BackgroundKind.dotted),
+      );
+      expect(doc.pages[1].content!.background.kind, BackgroundKind.dotted);
     });
   });
 }

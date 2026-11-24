@@ -8,6 +8,7 @@ import 'package:inkflux_storage/inkflux_storage.dart';
 
 import '../l10n/app_localizations.dart';
 import '../library/library_controller.dart';
+import '../library/new_note.dart';
 import '../pdf/pdf_engine.dart';
 import '../pdf/pdf_note.dart';
 import '../theme/ink_tokens.dart';
@@ -16,9 +17,16 @@ import 'errors.dart';
 
 /// What the user chose in the PDF import dialog.
 class PdfImportChoice {
-  const PdfImportChoice({required this.title, required this.movePdf});
+  const PdfImportChoice({
+    required this.title,
+    required this.movePdf,
+    required this.paper,
+  });
 
   final String title;
+
+  /// The paper pattern below the PDF pages.
+  final Paper paper;
 
   /// The PDF file is deleted after the note was made (the user confirms).
   final bool movePdf;
@@ -66,6 +74,7 @@ Future<PdfImportChoice?> showImportPdfDialog(
   required String title,
   String? where,
   required bool canMove,
+  Paper initialPaper = Paper.blank,
 }) => showDialog<PdfImportChoice>(
   context: context,
   builder: (context) => _ImportPdfDialog(
@@ -75,6 +84,7 @@ Future<PdfImportChoice?> showImportPdfDialog(
     initialTitle: title,
     where: where,
     canMove: canMove,
+    initialPaper: initialPaper,
   ),
 );
 
@@ -86,8 +96,10 @@ class _ImportPdfDialog extends StatefulWidget {
     required this.initialTitle,
     required this.where,
     required this.canMove,
+    required this.initialPaper,
   });
 
+  final Paper initialPaper;
   final String fileName;
   final PdfInfo info;
   final int size;
@@ -102,6 +114,7 @@ class _ImportPdfDialog extends StatefulWidget {
 class _ImportPdfDialogState extends State<_ImportPdfDialog> {
   late final _title = TextEditingController(text: widget.initialTitle);
   bool _move = false;
+  late Paper _paper = widget.initialPaper;
 
   @override
   void dispose() {
@@ -112,7 +125,8 @@ class _ImportPdfDialogState extends State<_ImportPdfDialog> {
   void _submit() {
     final title = _title.text.trim();
     if (title.isEmpty) return;
-    Navigator.of(context).pop(PdfImportChoice(title: title, movePdf: _move));
+    Navigator.of(context)
+        .pop(PdfImportChoice(title: title, movePdf: _move, paper: _paper));
   }
 
   @override
@@ -207,6 +221,44 @@ class _ImportPdfDialogState extends State<_ImportPdfDialog> {
                   border: const OutlineInputBorder(),
                 ),
                 onSubmitted: (_) => _submit(),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                l10n.paperLabel.toUpperCase(),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.6,
+                  color: t.muted,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<Paper>(
+                  key: const Key('import-pdf-paper'),
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: Paper.blank,
+                      label: Text(l10n.paperBlank),
+                    ),
+                    ButtonSegment(
+                      value: Paper.ruled,
+                      label: Text(l10n.paperRuled),
+                    ),
+                    ButtonSegment(
+                      value: Paper.grid,
+                      label: Text(l10n.paperGrid),
+                    ),
+                    ButtonSegment(
+                      value: Paper.dots,
+                      label: Text(l10n.paperDots),
+                    ),
+                  ],
+                  selected: {_paper},
+                  onSelectionChanged: (s) => setState(() => _paper = s.single),
+                ),
               ),
               if (widget.canMove) ...[
                 const SizedBox(height: 16),
@@ -374,6 +426,7 @@ Future<StoragePath?> importPdfAsNote(
     title: stem,
     where: entry == null ? null : _folderLabel(entry),
     canMove: entry != null,
+    initialPaper: newNoteChoiceFor(library.settings.value.newNotes).paper,
   );
   if (choice == null || !host.mounted) return null;
   final Uint8List note;
@@ -383,6 +436,7 @@ Future<StoragePath?> importPdfAsNote(
       pdf: bytes,
       info: info,
       now: library.now(),
+      paper: choice.paper,
     );
   } on Object {
     if (host.mounted) {

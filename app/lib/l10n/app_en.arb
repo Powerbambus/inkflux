@@ -2098,9 +2098,17 @@
       }
     }
   },
-  "pageSettingsAllPages": "Apply to all pages",
-  "@pageSettingsAllPages": {
-    "description": "Switch: change the background of every page, not only this one."
+  "pageScopeThisPage": "This page",
+  "@pageScopeThisPage": {
+    "description": "Segment of the page settings: the change is for the current page only."
+  },
+  "pageScopeAllPages": "All pages",
+  "@pageScopeAllPages": {
+    "description": "Segment of the page settings: the change is for every existing page, and new pages follow it."
+  },
+  "pageScopeNewPages": "New pages",
+  "@pageScopeNewPages": {
+    "description": "Segment of the page settings: existing pages stay as they are, pages added later get the background."
   },
   "pageSettingsApply": "Apply",
   "@pageSettingsApply": {

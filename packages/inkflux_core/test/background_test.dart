@@ -42,6 +42,15 @@ Stroke stroke(int x) => Stroke(
   points: [StrokePoint(x: x, y: 100, pressure: 255, timestamp: 0)],
 );
 
+/// A saved background has its `type` string as sourceType, which the model
+/// built in memory may not have; the look is what must match.
+void expectSameLook(PageBackground a, PageBackground b) {
+  expect(a.kind, b.kind);
+  expect(a.surfaceColor, b.surfaceColor);
+  expect(a.patternColor, b.patternColor);
+  expect(a.spacing, b.spacing);
+}
+
 void main() {
   group('background', () {
     test('changes the page, can be undone and done again', () {
@@ -190,6 +199,33 @@ void main() {
       final plan = e.prepareSave(thumbnail: png)!;
       expect(plan.structural, isTrue);
       expect(reload(plan.bytes).thumbnail, png);
+    });
+  });
+
+  group('new pages', () {
+    test('get newPageBackground, existing pages stay', () {
+      final e = open('synthetic-minimal.onf');
+      final before = e.pages[0].content!.background;
+      e.newPageBackground = ruled;
+      final at = e.addPage();
+      expect(e.pages[at].content!.background, ruled);
+      expect(e.pages[0].content!.background, before);
+      final plan = e.prepareSave()!;
+      final saved = reload(plan.bytes);
+      expectSameLook(saved.pages[at].content!.background, ruled);
+    });
+
+    test('a PDF page gets the chosen paper below it', () {
+      final e = open('synthetic-minimal.onf');
+      final pdf = Uint8List.fromList(utf8.encode('%PDF-1.4\n%%EOF\n'));
+      final first = e.addPdfPages(pdf, [
+        (width: 21000, height: 29700),
+      ], background: ruled);
+      expect(e.pages[first].content!.background, ruled);
+      expectSameLook(
+        reload(e.prepareSave()!.bytes).pages[first].content!.background,
+        ruled,
+      );
     });
   });
 }

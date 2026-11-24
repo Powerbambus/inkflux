@@ -620,3 +620,17 @@ opposite directions, and the spec does not say how `tilt_x`, `tilt_y` and
   formula that ties `tilt_x`/`tilt_y` to the azimuth (or say they are
   independent measurements).
 
+
+### F48. No document-level default background (Sections 5, 6.3)
+
+The spec defines a background only per page. A reader or writer cannot tell
+that "pages added later should look like this" is a property of the document,
+so a new page can only copy a page that exists. The app offers "new pages
+only" in the page settings; the choice is kept in the editor while the note
+is open and is lost when it is closed.
+
+- Chosen: not stored in the file; new pages copy the model page when nothing
+  was chosen.
+- Suggested fix: an optional `default_background` object in the manifest with
+  the shape of a page `background`, used by writers for pages they add. Readers
+  would ignore it.

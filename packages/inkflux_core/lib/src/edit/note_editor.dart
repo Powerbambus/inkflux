@@ -660,6 +660,8 @@ class NoteEditor {
   /// Section 9.4.4), a blank white background, and the PDF page placed on
   /// all of it (Section 9.3.2: `pdf_page`, from 1). The file is embedded once,
   /// whatever the number of pages. Returns the index of the first new page.
+  /// [background] (default: blank white) is the paper below the PDF page; it
+  /// shows where the PDF page is transparent.
   ///
   /// The caller has checked the PDF (Section 9.2.3: it starts with `%PDF-`
   /// and is not encrypted) and knows its page sizes.
@@ -668,6 +670,7 @@ class NoteEditor {
     List<({int width, int height})> pageSizes, {
     int? at,
     DateTime? now,
+    PageBackground? background,
   }) {
     _checkPagesChangeable();
     if (pageSizes.isEmpty) throw ArgumentError('a PDF has at least one page');
@@ -700,24 +703,32 @@ class NoteEditor {
           pdfPage: i + 1,
           createdAt: created,
         );
-        const background = PageBackground(
-          kind: BackgroundKind.blank,
-          surfaceColor: InkColor.white,
+        final paper =
+            background ??
+            const PageBackground(
+              kind: BackgroundKind.blank,
+              surfaceColor: InkColor.white,
+            );
+        final meta = <String, Object?>{
+          'width': width,
+          'height': height,
+          'background': {'type': 'blank', 'color': '#FFFFFFFF'},
+          'text_objects': <Object?>[],
+          'assets': <Object?>[],
+        };
+        final content = PageContent(
+          width: width,
+          height: height,
+          background: paper,
+          layers: const [],
+        );
+        meta['background'] = _backgroundJson(
+          EditablePage(newMeta: meta, content: content, readOnlyReason: null),
+          meta,
         );
         final page = EditablePage(
-          newMeta: {
-            'width': width,
-            'height': height,
-            'background': {'type': 'blank', 'color': '#FFFFFFFF'},
-            'text_objects': <Object?>[],
-            'assets': <Object?>[],
-          },
-          content: PageContent(
-            width: width,
-            height: height,
-            background: background,
-            layers: const [],
-          ),
+          newMeta: meta,
+          content: content,
           readOnlyReason: null,
           layers: [
             EditableLayer(1, [asset], const [], const []),
@@ -1429,9 +1440,17 @@ class NoteEditor {
     return id == null ? null : readPageMeta(_bytes, id);
   }
 
-  /// Adds an empty page at [at] (default: at the end) with the size and
-  /// background of the page [like] (default: the one before it). Returns the
-  /// index of the new page.
+  /// The background that [addPage] gives new pages instead of the one of the
+  /// model page; null: the model page's own.
+  ///
+  /// SPEC-AMBIGUITY: the spec has no document-level default background (see
+  /// SPEC-FINDINGS F48), so this is not stored in the file; it lasts as long
+  /// as the editor.
+  PageBackground? newPageBackground;
+
+  /// Adds an empty page at [at] (default: at the end) with the size of the
+  /// page [like] (default: the one before it) and, unless [newPageBackground]
+  /// is set, its background. Returns the index of the new page.
   int addPage({int? at, int? like}) {
     _checkPagesChangeable();
     final index = (at ?? pages.length).clamp(0, pages.length);
@@ -1443,10 +1462,11 @@ class NoteEditor {
     final PageContent content;
     final Map<String, Object?> meta;
     if (c != null && refMeta != null && background is Map) {
+      final chosen = newPageBackground;
       content = PageContent(
         width: c.width,
         height: c.height,
-        background: c.background,
+        background: chosen ?? c.background,
         layers: const [],
       );
       meta = {
@@ -1456,6 +1476,13 @@ class NoteEditor {
         'text_objects': <Object?>[],
         'assets': <Object?>[],
       };
+      if (chosen != null) {
+        // Same rule as for a page whose background was changed.
+        meta['background'] = _backgroundJson(
+          EditablePage(newMeta: meta, content: content, readOnlyReason: null),
+          meta,
+        );
+      }
     } else {
       // SPEC-AMBIGUITY: the spec has no default page; A4 portrait with a
       // white blank surface is used when no page can serve as a model.
