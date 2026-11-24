@@ -1,0 +1,19 @@
+InkFlux ist eine App für handschriftliche Notizen für Studierende und Berufstätige, die ihre Daten selbst besitzen wollen.
+
+Schreibe und zeichne mit einem Stift, annotiere PDFs und halte mehrere Notizen in Tabs offen. Deine Notizen sind einfache .onf-Dateien (Open Note Format) in einem Ordner deiner Wahl. So kannst du sie sichern, synchronisieren und mit anderen Werkzeugen öffnen.
+
+<b>Funktionen</b>
+• Füller, Bleistift, Textmarker, Radierer, Textfelder und Laserpointer
+• Druckempfindliche Eingabe und automatische Formerkennung
+• Blanko-, Punkt-, Karo- und liniertes Papier, Ebenen und Bilder
+• PDF-Import und PDF-Export
+• Mehrere Notizen gleichzeitig in Tabs
+• Optionale Nextcloud-Synchronisation
+• Heller und dunkler Modus, Englisch und Deutsch
+
+<b>Datenschutz</b>
+Kein Konto, keine Telemetrie, keine Werbung. Der einzige Netzwerkzugriff geht an den Nextcloud-Server, den du selbst einrichtest. Dein Nextcloud-App-Passwort liegt im System-Schlüsselspeicher.
+
+Unter Android liegen deine Notizen vorerst im privaten Ordner der App. Aktiviere die Nextcloud-Synchronisation, um eine Kopie an anderer Stelle zu haben.
+
+InkFlux ist freie Software (AGPL-3.0-or-later).
