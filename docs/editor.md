@@ -282,14 +282,13 @@ not done) or about a note with many large images.
 
 ## Not done
 
-- Partial erasing (Section 7.6.1), selection, shapes, text, images, page
-  templates when adding a page, dragging pages in the overview.
+- Page templates when adding a page, dragging pages in the overview.
 - Thumbnails of PDF files that are not notes (notes get one on save).
 - Pen hover. The tilt and azimuth of a stylus are recorded in strokes (F47)
   but the width does not depend on them.
 - Palm rejection beyond "finger does not draw".
-- Watching the open file for changes by other programs; a conflict is found
-  when saving.
+- Reacting to changes made by other programs to the open file; a conflict is
+  found when saving. (The library does watch its folder, `watch_folder`.)
 
 ## Page settings and thumbnails
 

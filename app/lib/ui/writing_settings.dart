@@ -151,18 +151,6 @@ class InputSection extends StatelessWidget {
           value: s.input.onlyPenDraws,
           onChanged: (v) => _change((c) => c.copyWith(onlyPenDraws: v)),
         ),
-        SliderRow(
-          title: l10n.smoothingLabel,
-          description: l10n.smoothingDesc,
-          value: s.input.smoothing.toDouble(),
-          min: InputSettings.smoothingRange.min.toDouble(),
-          max: InputSettings.smoothingRange.max.toDouble(),
-          divisions:
-              InputSettings.smoothingRange.max -
-              InputSettings.smoothingRange.min,
-          format: (v) => v.round().toString(),
-          onChanged: (v) => _change((c) => c.copyWith(smoothing: v.round())),
-        ),
       ],
     );
   }

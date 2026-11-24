@@ -34,11 +34,11 @@ Scope is "app" for every table in this section. Keys are the names in
 
 | key | type | allowed values | default | scope | status | description |
 |---|---|---|---|---|---|---|
-| `storage_mode` | enum | `local`, `nextcloud` | not chosen until the first-run choice, then `local` | app | v1 (field and UI; the switch is a stub) | Where notes are stored. Changed only through a confirmation dialog. |
+| `storage_mode` | enum | `local`, `nextcloud` | not chosen until the first-run choice, then `local` | app | v1 | Where notes are stored. Changed only through a confirmation dialog. |
 | `local_folder_path` | string | a folder path | the app directory (Android: app-private) | app | v1 | Folder of the local storage. |
-| `nextcloud.server_url` | string | URL | empty | app | v1 (field and UI only) | Nextcloud server. |
-| `nextcloud.username` | string | text | empty | app | v1 (field and UI only) | Nextcloud user name. |
-| app password | secret | text | none | app | v1 (field and UI only) | **Not in `settings.json`.** Held by the credential store (secure storage). |
+| `nextcloud.server_url` | string | URL | empty | app | v1 | Nextcloud server. |
+| `nextcloud.username` | string | text | empty | app | v1 | Nextcloud user name. |
+| app password | secret | text | none | app | v1 | **Not in `settings.json`.** Held by the credential store (secure storage). |
 | `nextcloud.scope` | enum | `root`, `appFolder`, `selected` | `appFolder` | app | v1 | What is kept on the device: the whole Nextcloud, one folder, or chosen folders. See `docs/sync.md`, section 2. |
 | `nextcloud.base_folder` | string | folder path on the server | `InkFlux` | app | v1 | The folder of scope `appFolder`. Blank means `InkFlux`. |
 | `nextcloud.folders` | list of strings | paths on the server | empty | app | v1 | The folders of scope `selected`. |
@@ -46,15 +46,15 @@ Scope is "app" for every table in this section. Keys are the names in
 | `show_pdfs` | bool | `true`, `false` | `true` | app | v1 | List PDF files in the library as plain files. |
 | `restore_tabs` | bool | `true`, `false` | `true` | app | v1 | Open the notes that were open at the last close again at start (the open tabs, see `docs/workspace.md`). The tab list itself is kept in `workspace.json`, not in `settings.json`. |
 | `paper_colors` | map | note path to `auto`, `light`, `dark` | empty (every note `auto`) | app | v1 | How this app shows the paper of one note (per-note display choice, see section 4). |
-| test connection | action | none | none | app | v1 (stub) | Checks server URL, user and password. |
-| clear cache | action | none | none | app | v1 (stub, visible only in nextcloud mode) | Deletes the local copy of server notes. |
+| test connection | action | none | none | app | v1 | Checks server URL, user and password. |
+| clear cache | action | none | none | app | v1 (visible only in nextcloud mode) | Deletes the local copy of server notes. |
 
 ### 2.2 Sync (nextcloud mode only)
 
 | key | type | allowed values | default | scope | status | description |
 |---|---|---|---|---|---|---|
 | `sync.mode` | enum | `automatic`, `manual` | `automatic` | app | v1 | When the app syncs. |
-| `sync.conflict` | enum | `keepBoth`, `newerWins` | `keepBoth` | app | v1 (setting only, logic is a stub) | What happens when both sides changed a note. |
+| `sync.conflict` | enum | `keepBoth`, `newerWins` | `keepBoth` | app | v1 | What happens when both sides changed a note. |
 | `sync.wifi_only` | bool | `true`, `false` | `true` | app | later | Sync only on Wi-Fi. |
 | `sync.interval_minutes` | int | 1 to 1440 | 15 | app | later | Minutes between automatic syncs. |
 
@@ -63,6 +63,7 @@ Scope is "app" for every table in this section. Keys are the names in
 | key | type | allowed values | default | scope | status | description |
 |---|---|---|---|---|---|---|
 | `appearance.theme` | enum | `system`, `light`, `dark` | `system` | app | v1 | Theme of the app. In dark mode the UI and the default paper are shown dark. |
+| `appearance.invert_pages_in_dark_mode` | bool | `true`, `false` | `true` | app | v1 | Show pages inverted in dark mode (display only, not written to the file). |
 | `appearance.language` | enum | `system`, `de`, `en` | `system` | app | later | Language of the UI. |
 | `appearance.ui_scale` | double | 0.8 to 1.5 | 1.0 | app | later | Scale factor of the UI. |
 
@@ -79,7 +80,7 @@ Scope is "app" for every table in this section. Keys are the names in
 | key | type | allowed values | default | scope | status | description |
 |---|---|---|---|---|---|---|
 | `input.only_pen_draws` | bool | `true`, `false` | `true` | app | v1 | Only the pen draws; fingers scroll and zoom (palm rejection). Sets the finger switch of the toolbar each time a note is opened; the switch changes it for the open note only. |
-| `input.smoothing` | int | 0 to 10 | 5 | app | v1 (setting only, not yet applied) | Pen smoothing level. |
+| `input.smoothing` | int | 0 to 10 | 5 | app | later (no UI; the editor does not apply it) | Pen smoothing level. |
 | `input.stylus_button` | enum | `none`, `eraser`, `undo` | `none` | app | later | Action of the stylus side button. The value set is provisional. |
 | `input.detect_eraser_end` | bool | `true`, `false` | `true` | app | later | Treat the eraser end of a stylus as the eraser. |
 | `input.pressure_sensitivity` | bool | `true`, `false` | `true` | app | later | Pressure changes line width. A curve is an open question. |
@@ -106,7 +107,7 @@ Scope is "app" for every table in this section. Keys are the names in
 
 | key | type | allowed values | default | scope | status | description |
 |---|---|---|---|---|---|---|
-| `export.format` | enum | `pdf`, `png`, `onf` | `pdf` | app | v1 (setting only, not yet read) | Default export format. Only PDF exists so far. |
+| `export.format` | enum | `pdf`, `png`, `onf` | `pdf` | app | later (no UI; always read as `pdf`) | Default export format. Only PDF exists, so a stored `png` or `onf` is read as `pdf`. |
 | `export.include_paper` | bool | `true`, `false` | `true` | app | v1 | Include the paper background in the export (applied to PDF). |
 | `export.dpi` | int | 72 to 600 | 150 | app | later | Resolution of raster output. |
 
@@ -175,45 +176,30 @@ These deliberately live elsewhere.
    `https://example.invalid/inkflux/source` until the real address is decided.
 8. **Default pattern of new notes.** The new-note dialog used to start with dotted paper. With the default `followsTheme` it now starts with blank paper that follows the theme. Choose `dotted` to get the old start.
 9. **Finger switch.** `input.only_pen_draws` decides at every open; the toolbar switch is no longer remembered between notes (its value in `tools.json` is ignored). Say if the switch should win instead.
-10. **Storage mode in the settings file.** With `storage_mode: nextcloud` the
-   app still opens the local folder, because the mode switch is a stub.
+10. **Hidden settings.** `input.smoothing` and `export.format` stay in the
+    model and in `settings.json`, but have no control until they work. Settings
+    marked "later" are model-only; do not add a control before the feature
+    exists.
 
 
-## 7. Stubs
+## 7. Storage and sync services
 
-**Done:** when `AppRoot` gets a `supportPath` (the real app does), the stubs
-below are replaced by the implementations of `docs/sync.md`, section 5. The
-stubs remain the default for tests and for an `AppRoot` without `supportPath`.
-The text below describes the interfaces. Everything below was yours to write. Each stub throws `UnimplementedError`; the
-settings screen catches it and shows "This is not available yet." The services
-are bundled in `StorageServices` (`app/lib/settings/sync_interfaces.dart`) and
-passed to `SettingsScreen` through `AppRoot.services`; pass your own
-implementations there. Every stub carries a `// TODO(user)` comment.
+The services behind the storage and sync settings are bundled in
+`StorageServices` (`app/lib/settings/sync_interfaces.dart`). When `AppRoot`
+gets a `supportPath` (the real app does), they are the real implementations of
+`docs/sync.md`, section 5 (`NextcloudService`, `SecureCredentialStore`,
+`PolicyConflictResolver`). Without a `supportPath` (tests) the `Stub*` classes
+are used; they throw `UnimplementedError`, which the settings screen shows as
+"This is not available yet." The `TODO(user)` comments in those stubs are
+there for that reason only.
 
-| area | interface | stub class and method | file |
-|---|---|---|---|
-| credentials | `CredentialStore` | `StubCredentialStore.readAppPassword`, `.writeAppPassword`, `.deleteAppPassword` | `app/lib/settings/credential_store.dart` |
-| connection test | `ConnectionTester` | `StubConnectionTester.test` | `app/lib/settings/sync_interfaces.dart` |
-| sync conflicts | `ConflictResolver` | `StubConflictResolver.resolve` | `app/lib/settings/sync_interfaces.dart` |
-| storage mode switch | `StorageModeSwitcher` | `StubStorageModeSwitcher.switchTo` | `app/lib/settings/sync_interfaces.dart` |
-| cache handling | `CacheManager` | `StubCacheManager.clear` | `app/lib/settings/sync_interfaces.dart` |
-
-What the UI does around the stubs (and nothing more):
+What the UI does around the services:
 
 - **Mode switch**: tapping the other storage card opens a confirmation dialog
-  (`confirmStorageSwitch` in `app/lib/ui/nextcloud_settings.dart`). Only after
-  the confirmation it calls `StorageModeSwitcher.switchTo`. The UI never writes
-  `storage_mode` itself, so the saved mode changes only when your
-  implementation does it.
-- **App password**: the field in `NextcloudFields` hands the text to
-  `CredentialStore.writeAppPassword` and clears the field if that call
-  succeeds. The password is not kept in the settings or in widget state after
-  that. `flutter_secure_storage` is a dependency for your implementation; the
-  stub does not use it.
+  (`confirmStorageSwitch` in `app/lib/ui/nextcloud_settings.dart`), then calls
+  `StorageModeSwitcher.switchTo`. The UI never writes `storage_mode` itself.
+- **App password**: handed to `CredentialStore.writeAppPassword`, then the
+  field is cleared. It is not kept in the settings or in widget state.
 - **Test connection**: reads the password with `CredentialStore.readAppPassword`
   and calls `ConnectionTester.test`; the four `ConnectionResult` values map to
   messages.
-- **Clear cache**: the button is visible only in nextcloud mode and calls
-  `CacheManager.clear`.
-- **Conflict behavior**: `sync.conflict` is only saved. `ConflictResolver` is
-  not called anywhere yet; calling it belongs to your sync code.

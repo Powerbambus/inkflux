@@ -553,7 +553,9 @@ class ExportSettings {
     final m = _map(json);
     const d = ExportSettings();
     return ExportSettings(
-      format: _pick(ExportFormat.values, m['format'], d.format),
+      // Only PDF export exists. A stored `png` or `onf` (a hand-edited or
+      // newer file) is read as PDF until those formats are implemented.
+      format: ExportFormat.pdf,
       includePaper: _bool(m['include_paper'], d.includePaper),
       dpi: _int(m['dpi'], d.dpi, dpiRange.min, dpiRange.max),
     );

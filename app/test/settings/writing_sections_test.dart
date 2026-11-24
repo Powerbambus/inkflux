@@ -72,10 +72,10 @@ void main() {
   });
 
   testWidgets('a slider saves when released', (tester) async {
-    final store = await openSection(tester, 'Pen & input');
-    await tester.drag(find.byType(Slider), const Offset(400, 0));
+    final store = await openSection(tester, 'Gestures');
+    await tester.drag(find.byType(Slider).last, const Offset(5000, 0));
     await tester.pumpAndSettle();
-    expect(store.settings.input.smoothing, 10);
+    expect(store.settings.gestures.zoomMax, 16.0);
   });
 
   testWidgets('editor settings are saved', (tester) async {

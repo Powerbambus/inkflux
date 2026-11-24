@@ -573,7 +573,8 @@ drawn on opaque white and scaled to the placement.
   editor (F35 to F39); the file's asset entries keep their unknown keys, and
   a changed `meta.json` is deflated.
 - Erasing deletes whole strokes and shapes (Section 7.6). Erasing part of a
-  stroke (Section 7.6.1, with cut ends) is not implemented.
+  stroke (Section 7.6.1) is a toolbar mode of the eraser; check this entry
+  against the code before sending the findings.
 - New highlighter strokes use the colour alpha `0x66` recommended by Section
   7.7.5; the other pens are opaque. Strokes are written with a timestamp per
   sample, no tilt, and `NO_PRESSURE` for the mouse and for pointers that

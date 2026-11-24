@@ -96,16 +96,11 @@ void main() {
         rememberTool: false,
         keepScreenAwake: true,
       ),
-      export: ExportSettings(
-        format: ExportFormat.onf,
-        includePaper: false,
-        dpi: 300,
-      ),
+      export: ExportSettings(includePaper: false, dpi: 300),
     );
     final back = AppSettings.fromJson(jsonDecode(jsonEncode(s.toJson())));
     expect(jsonEncode(back.toJson()), jsonEncode(s.toJson()));
     expect(back.sync.mode, SyncMode.manual);
-    expect(back.export.format, ExportFormat.onf);
   });
 
   test('a version 1 file loads with the defaults for the new groups', () {
@@ -118,6 +113,15 @@ void main() {
     expect(s.storageMode, StorageMode.local);
     expect(s.watchFolder, isFalse);
     expect(s.editor.autosaveSeconds, 5);
+  });
+
+  test('a stored export format that is not implemented reads as PDF', () {
+    for (final f in ['png', 'onf']) {
+      final s = AppSettings.fromJson({
+        'export': {'format': f},
+      });
+      expect(s.export.format, ExportFormat.pdf);
+    }
   });
 
   test('wrong types and out-of-range values give the defaults', () {

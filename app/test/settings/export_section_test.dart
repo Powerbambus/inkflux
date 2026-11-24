@@ -12,10 +12,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Export'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('PNG'));
     await tester.tap(find.text('Include the paper'));
     await tester.pumpAndSettle();
-    expect(store.settings.export.format, ExportFormat.png);
+    expect(store.settings.export.format, ExportFormat.pdf);
     expect(store.settings.export.includePaper, isFalse);
   });
 }

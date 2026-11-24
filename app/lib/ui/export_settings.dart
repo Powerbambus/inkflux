@@ -30,17 +30,6 @@ class ExportSection extends StatelessWidget {
               title: l10n.exportSettingsTitle,
               intro: l10n.exportSettingsIntro,
             ),
-            ChoiceRow<ExportFormat>(
-              title: l10n.exportFormatLabel,
-              description: l10n.exportFormatDesc,
-              value: e.format,
-              labels: const {
-                ExportFormat.pdf: 'PDF',
-                ExportFormat.png: 'PNG',
-                ExportFormat.onf: '.onf',
-              },
-              onChanged: (v) => _change((c) => c.copyWith(format: v)),
-            ),
             SwitchRow(
               title: l10n.exportIncludePaperLabel,
               description: l10n.exportIncludePaperDesc,

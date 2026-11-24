@@ -1727,14 +1727,6 @@
   "@onlyPenDrawsDesc": {
     "description": "Hint."
   },
-  "smoothingLabel": "Pen smoothing",
-  "@smoothingLabel": {
-    "description": "Setting."
-  },
-  "smoothingDesc": "0 follows the pen exactly, 10 smooths the most. Saved, but not active yet.",
-  "@smoothingDesc": {
-    "description": "Hint."
-  },
   "eraserWholeStroke": "Whole stroke",
   "@eraserWholeStroke": {
     "description": "Eraser mode."
@@ -1810,14 +1802,6 @@
   "exportSettingsIntro": "Defaults for exporting notes.",
   "@exportSettingsIntro": {
     "description": "Intro."
-  },
-  "exportFormatLabel": "Default format",
-  "@exportFormatLabel": {
-    "description": "Setting."
-  },
-  "exportFormatDesc": "Only PDF can be exported so far.",
-  "@exportFormatDesc": {
-    "description": "Hint."
   },
   "exportIncludePaperLabel": "Include the paper",
   "@exportIncludePaperLabel": {

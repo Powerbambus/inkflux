@@ -31,8 +31,8 @@ Must be done; each item blocks the release.
    keystore").
 6. **Release CI.** On a tag: signed APK, Linux bundle (tar or AppImage or
    Flatpak), later the Windows build. `ci.yml` only checks and tests.
-7. **Dead settings.** Smoothing and stylus button have a UI and no effect, PNG
-   is selectable and not implemented. Wire them up or hide them.
+7. **Dead settings.** Done: the smoothing slider and the export format choice
+   are hidden until the features exist (model keys stay).
 8. **Data-safety tests on a device.** Kill during a save, full disk, sync
    conflict across two devices, large note, tab restore after a kill.
 9. **Spec findings.** Send F1 to F47 to the spec author.
