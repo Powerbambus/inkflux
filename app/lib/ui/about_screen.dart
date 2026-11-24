@@ -13,9 +13,8 @@ import 'common.dart';
 /// Version of the app, shown on the About screen.
 const appVersion = '0.1.0';
 
-/// Where the source code will be published. A placeholder: the repository is
-/// still private.
-const sourceCodeUrl = 'https://example.invalid/inkflux/source';
+/// Where the source code is published (AGPL: users must be able to reach it).
+const sourceCodeUrl = 'https://github.com/Powerbambus/inkflux';
 
 /// The content of the About section: version, license, source link.
 class AboutContent extends StatelessWidget {
