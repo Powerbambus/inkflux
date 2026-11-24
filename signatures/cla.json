@@ -1,0 +1,7 @@
+{
+  "document": "CLA.md",
+  "accepted_versions": ["1.0"],
+  "maintainers": ["Powerbambus"],
+  "bots": ["dependabot[bot]"],
+  "signatures": []
+}

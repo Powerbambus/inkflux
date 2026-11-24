@@ -1,0 +1,44 @@
+name: CLA
+
+# Checks that every author of a pull request has signed the CLA (CLA.md). The
+# signatures are recorded by the maintainer in signatures/cla.json, see
+# docs/cla.md.
+#
+# Security: this workflow uses `pull_request_target`, so it runs the version
+# from the base branch and a pull request cannot change the check. That is only
+# safe because the workflow never checks out or runs code of the pull request.
+# Do not add a checkout of the pull request, a build or a test step here, and
+# do not give the token more rights.
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  cla:
+    runs-on: ubuntu-latest
+    steps:
+      # The base branch (not the pull request) holds the script and the list.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+
+      - name: Check the signatures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          mapfile -t logins < <(
+            {
+              echo "$PR_AUTHOR"
+              gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/commits" \
+                --jq '.[] | (.author.login // empty)'
+            } | sort -u
+          )
+          echo "Authors: ${logins[*]}"
+          python3 tool/check_cla.py signatures/cla.json "${logins[@]}"

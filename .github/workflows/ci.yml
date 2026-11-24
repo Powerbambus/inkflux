@@ -52,6 +52,9 @@ jobs:
         run: dart test
         working-directory: packages/inkflux_webdav
 
+      - name: Test the CLA check
+        run: python3 -m unittest discover -s tool -p 'test_*.py'
+
       - name: Test app
         run: flutter test
         working-directory: app
