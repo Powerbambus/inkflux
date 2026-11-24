@@ -30,6 +30,7 @@ Android and Linux. Windows is planned.
 InkFlux collects nothing and sends nothing anywhere except to the Nextcloud
 server that you set up yourself. The Nextcloud app password is kept in the
 system keystore, never in a settings file or a note.
+See [PRIVACY.md](PRIVACY.md) for details.
 
 ## Build
 
