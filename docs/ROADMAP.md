@@ -35,7 +35,7 @@ Must be done; each item blocks the release.
    are hidden until the features exist (model keys stay).
 8. **Data-safety tests on a device.** Kill during a save, full disk, sync
    conflict across two devices, large note, tab restore after a kill.
-9. **Spec findings.** Send F1 to F47 to the spec author.
+9. **Spec findings.** Send F1 to F48 to the spec author.
 10. **Docs.** Fix the stale "Not done" list in `docs/editor.md`.
 
 ## 1. Windows

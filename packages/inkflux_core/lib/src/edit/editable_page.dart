@@ -122,7 +122,7 @@ final class EditablePage {
   /// everything. A page without layers gets layer 1.
   int get topLayer => layers.isEmpty ? 1 : layers.last.number;
 
-  // SPEC-AMBIGUITY: the spec has no active layer (SPEC-FINDINGS F31, F37).
+  // SPEC-AMBIGUITY: the spec has no active layer (SPEC-FINDINGS F31, F35, F46).
   /// The layers to show the user, in ascending order: those with content, and
   /// the active layer even if it is still empty.
   List<int> get layerNumbers {

@@ -133,26 +133,23 @@ would be valid.
 - Chosen: any string within the general 65535 code point limit.
 - Suggested fix: define a pattern, as for `pages[].id`.
 
-### F12. `crop` and `pdf_page` for unknown extensions (Sections 9.2.2, 9.3.2)
+### F12. `crop` for unknown extensions (Sections 9.2.2, 9.3.2)
 
-`crop` is "only for image assets" and `pdf_page` "REQUIRED if `extension` is
-`pdf`". For an unknown extension (for example `gif`, which readers must show
-as placeholder) it is not said whether `crop` has to be validated.
+`crop` is "Only for image assets (`webp`, `png`, `jpg`)". For an unknown
+extension (for example `gif`, which readers must show as a placeholder) it is
+not said whether `crop` has to be validated. (For `pdf_page` the spec says that
+a reader ignores it for every extension other than `pdf`.)
 
-- Chosen: `crop` is validated only for `webp`, `png`, `jpg`; `pdf_page` only
-  for `pdf`. Nothing is validated or kept for unknown extensions.
-- Suggested fix: state that the fields are ignored for unknown extensions.
+- Chosen: `crop` is validated only for `webp`, `png`, `jpg`. Nothing is
+  validated or kept for unknown extensions.
+- Suggested fix: state that `crop` is ignored for unknown extensions.
 
-### F13. Value ranges of untyped integers (Sections 2.3.5, 6.1.2, 8.3.1)
+### F13. Value ranges of untyped integers (withdrawn)
 
-Section 2.3.5 bounds JSON integers by "the range of their target type", but
-`pages[].order`, span `start` and `end`, and `created_at` of text objects have
-no target type. 
-
-- Chosen: any integer in the safe JSON range (-2^53 + 1 to 2^53 - 1) for
-  `order`, which must then match 1 to N; `start` at least 0 and `end` at
-  least 1 (and not above the content length); `created_at` at least 0.
-- Suggested fix: name the target type of each field.
+Withdrawn: the spec now covers it. `pages[].order` must be exactly 1 to N
+(Section 6.1.2), `created_at` of text objects and asset references has its
+range in Sections 8.3 and 9.3.2, and the rules for span `start` and `end` are
+in Section 8.3.1. The number stays so that other references remain valid.
 
 ### F14. Time strings (Section 6.1.2)
 
@@ -171,15 +168,17 @@ Nothing is said about fewer than 8 bytes, before the magic can be compared.
 - Chosen: malformed (page-level).
 - Suggested fix: add the case to Section 7.3.2.
 
-### F16. Duplicate `stroke_id` in skipped chunks (Section 7.3.2)
+### F16. Duplicate `stroke_id` in skipped shape chunks (Section 7.3.2)
 
-The uniqueness rule names "two chunks of type STROKE or SHAPE". A chunk that
-the reader skips (tool type 4, unknown shape type) is still such a chunk, but
-an unknown shape type's `stroke_id` lies in the part of the header that the
-reader does not otherwise interpret.
+The uniqueness rule names "two chunks of type STROKE or SHAPE". A chunk with
+tool type 4 is "parsed and checked like every other chunk", so it takes part.
+A SHAPE chunk with a `shape_type` that the reader does not know is skipped, but
+its `stroke_id` lies in the part of the header that the reader does not
+otherwise interpret. It is not said whether such a chunk takes part in the
+check.
 
-- Chosen: skipped STROKE and SHAPE chunks take part in the check, provided
-  the common header (16 bytes) is intact.
+- Chosen: skipped STROKE and SHAPE chunks take part in the check, provided the
+  common header (16 bytes) is intact.
 - Suggested fix: say so explicitly.
 
 ### F17. Pencil compositing and the path between samples (Sections 7.7, 7.7.4)
@@ -295,9 +294,10 @@ or whether the hash of a file with an unsupported extension is checked.
 
 ### F26. Detecting an encrypted PDF (Section 9.2.3)
 
-"A PDF that is encrypted MUST NOT be embedded; a reader that finds one treats
-the asset as corrupt" without saying how to detect it without a full PDF
-parser, which a reader that cannot render PDF does not have.
+"A PDF that is encrypted MUST NOT be embedded; a reader that finds an
+encrypted PDF treats the asset as corrupt" without saying how to detect it
+without a full PDF parser, which a reader that cannot render PDF does not
+have.
 
 - Chosen: a `/Encrypt` entry anywhere in the file (can also match text inside
   a stream).
@@ -356,6 +356,7 @@ new stroke joins when a page has several.
 
 - Chosen: the highest layer of the page (layer 1 if there is none), so that new
   ink is drawn above everything, including text and images of lower layers.
+  This is the default when the user has chosen no active layer (see F46).
 - Suggested fix: say that the choice is the application's, and that the top
   layer is the usual one.
 
@@ -407,7 +408,8 @@ assets of a layer below its text and ink.
 
 - Chosen: a new image goes to the top layer of the page, at the end of that
   layer's asset order. Ink on that layer, old and new, is drawn above it, so a
-  picture can be written on, but it cannot hide ink of its own layer.
+  picture can be written on, but it cannot hide ink of its own layer. This is
+  the default when the user has chosen no active layer (see F46).
 - Suggested fix: as for F31; optionally say that a writer may place an image
   on a new layer above all others if it should cover existing ink.
 
@@ -513,14 +515,15 @@ makes a note from a PDF.
 ### F44. Encrypted PDFs (Section 9.2.3)
 
 A writer must not embed an encrypted PDF. The spec does not say how a writer
-finds out.
+finds out. Section 9.4.4 says that a PDF that requires a password is handled as
+corrupt; it is not said whether a PDF that opens without a password but has an
+owner password counts as encrypted.
 
 - Chosen: the importer opens the file with PDFium without a password and
   refuses it if the library says it is encrypted or needs a password (also
   when it could be opened with an empty user password). The reader of the
-  model, which does not parse PDF, looks for `/Encrypt` in the file (see the
-  note in `mapping.dart`).
-- Suggested fix: say whether an PDF that opens without a password but has an
+  model, which does not parse PDF, looks for `/Encrypt` in the file.
+- Suggested fix: say whether a PDF that opens without a password but has an
   owner password counts as encrypted.
 
 ### F45. Drawing PDF pages (Section 9.4.4)
@@ -572,9 +575,10 @@ drawn on opaque white and scaled to the placement.
 - Pictures are added, moved, resized, cropped, reordered and deleted in the
   editor (F35 to F39); the file's asset entries keep their unknown keys, and
   a changed `meta.json` is deflated.
-- Erasing deletes whole strokes and shapes (Section 7.6). Erasing part of a
-  stroke (Section 7.6.1) is a toolbar mode of the eraser; check this entry
-  against the code before sending the findings.
+- The eraser has two modes. One deletes whole strokes and shapes (Section
+  7.6). The other erases part of a stroke (Section 7.6.1): the remaining samples
+  form new strokes at the position of the original in the ink order, and a
+  shape that is touched is deleted as a whole.
 - New highlighter strokes use the colour alpha `0x66` recommended by Section
   7.7.5; the other pens are opaque. Strokes are written with a timestamp per
   sample, no tilt, and `NO_PRESSURE` for the mouse and for pointers that
