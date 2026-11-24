@@ -69,9 +69,14 @@ jobs:
 
       - name: Pack release files
         run: |
-          mkdir dist
+          mkdir dist stage
           cp app/build/app/outputs/flutter-apk/app-release.apk "dist/inkflux-${GITHUB_REF_NAME}-android.apk"
-          tar -C app/build/linux/x64/release/bundle -czf "dist/inkflux-${GITHUB_REF_NAME}-linux-x64.tar.gz" .
+          # The Linux package carries the license of InkFlux and the notices of
+          # the libraries inside it (Dart packages, PDFium and its libraries).
+          cp -r app/build/linux/x64/release/bundle stage/inkflux
+          cp LICENSE THIRD_PARTY_LICENSES.md README.md stage/inkflux/
+          cp app/assets/licenses/pdfium.txt stage/inkflux/PDFIUM_LICENSES.txt
+          tar -C stage -czf "dist/inkflux-${GITHUB_REF_NAME}-linux-x64.tar.gz" inkflux
 
       - name: Create draft release
         env:

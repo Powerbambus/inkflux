@@ -49,6 +49,24 @@ On every `pdfrx` update check that `pdfium_dart` still skips its download
 when the library file exists, and that the Chromium release in the script
 matches the one in `pdfium_dart/hook/build.dart`.
 
+## Licenses of the shipped libraries
+
+The APK and the Linux bundle contain PDFium and the libraries built into it.
+Their license texts are in `app/assets/licenses/pdfium.txt`. The app shows them
+on its licenses page, and the Linux package carries them as
+`PDFIUM_LICENSES.txt` together with `LICENSE` and `THIRD_PARTY_LICENSES.md`.
+
+When `pdfrx` moves to another PDFium release, download the pdfium-binaries
+archives of that release (one per platform that InkFlux ships) and build the
+file again:
+
+    python3 tool/pdfium/make_licenses.py app/assets/licenses/pdfium.txt \
+      pdfium-android-arm64.tgz pdfium-linux-x64.tgz
+
+The script only reads the archives. Add the archive of a new platform (for
+example Windows) to the call when InkFlux ships for it. Then update the list of
+libraries in `THIRD_PARTY_LICENSES.md`.
+
 F-Droid signs its own builds, so the F-Droid and the GitHub APK have
 different signatures. Users cannot update from one to the other without
 uninstalling first. Say so in the README.

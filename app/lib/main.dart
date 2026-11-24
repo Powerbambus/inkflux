@@ -15,10 +15,12 @@ import 'settings/app_settings.dart';
 import 'settings/settings_scope.dart';
 import 'settings/folder_service.dart';
 import 'theme/app_theme.dart';
+import 'ui/bundled_licenses.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   JankMonitor.start(); // debug and profile builds only
+  registerBundledLicenses(); // PDFium and its libraries, for the licenses page
   final support = await getApplicationSupportDirectory();
   runApp(
     InkFluxApp(
