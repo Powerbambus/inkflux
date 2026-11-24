@@ -71,7 +71,19 @@ dart analyze packages
 | `app` | The Flutter app |
 | `docs` | Design notes, roadmap, `SPEC-FINDINGS.md` (places where the spec was unclear), and `specs/`, a local copy of the format spec so this repository can be worked on without the spec repository |
 
+## Contributing
+
+Bug reports, translations and pull requests are welcome. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) first; code contributions need a signed
+[Contributor License Agreement](CLA.md).
+
 ## License
 
 AGPL-3.0-or-later, see [LICENSE](LICENSE). Third-party packages and their
-licenses are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+licenses are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). The
+licenses of the libraries inside the app, including PDFium, are shown on the
+licenses page of the app and are part of the release packages.
+
+The name InkFlux and the logo are not covered by the AGPL, see
+[TRADEMARKS.md](TRADEMARKS.md). Nextcloud is a trademark of Nextcloud GmbH.
+InkFlux is an independent project and is not affiliated with Nextcloud.
