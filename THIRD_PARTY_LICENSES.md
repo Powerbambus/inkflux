@@ -17,6 +17,7 @@ ones in `pubspec.lock`.
 | [xml](https://pub.dev/packages/xml) 7.1.0 | `inkflux_webdav` | MIT | reads the XML answers (207 Multi-Status) of the Nextcloud WebDAV server (approved for the Nextcloud backend). Already in the lock file through `pdf`; it brings `petitparser` (MIT) |
 | [flutter_secure_storage](https://pub.dev/packages/flutter_secure_storage) 11.2.0 | `app` | BSD-3-Clause | keystore for the Nextcloud app password (approved for the settings task). Only the `CredentialStore` interface and a stub use it so far; the implementation is written by the maintainer. Its platform packages (`flutter_secure_storage_darwin`, `_linux`, `_web`, `_windows`, `_platform_interface`) have the same license. Linux builds need libsecret (`libsecret-1-dev` or `libsecret-devel`) |
 | flutter, flutter_localizations, flutter_test | `app` | BSD-3-Clause | Flutter SDK |
+| [pdfium-binaries build script](https://github.com/bblanchon/pdfium-binaries) (via [Saber](https://github.com/saber-notes/saber), `tool/pdfium/build_pdfium.sh`) | F-Droid build only | MIT | builds PDFium from source for the F-Droid release instead of downloading prebuilt binaries; derived from pdfium-binaries (Copyright Benoit Blanchon, Adil Hanney); license text in `tool/pdfium/LICENSE-pdfium-binaries.txt` |
 
 Transitive dependencies are not listed here; see `pubspec.lock`.
 

@@ -1,0 +1,54 @@
+# Releasing
+
+## Android signing key
+
+Release APKs are signed with a key that stays outside the repository. Losing
+it means users can no longer update, so keep a backup (for example in a
+password manager).
+
+Create the key once:
+
+    keytool -genkey -v -keystore ~/keys/inkflux-release.jks -keyalg RSA \
+      -keysize 4096 -validity 10000 -alias inkflux
+
+For a local release build create `app/android/key.properties` (ignored by
+git, like `*.jks` and `*.keystore`):
+
+    storeFile=/absolute/path/to/inkflux-release.jks
+    storePassword=...
+    keyAlias=inkflux
+    keyPassword=...
+
+Without `key.properties` a release build is signed with the debug key and
+Gradle prints a warning. Such an APK must never be published.
+
+Check the signature of a built APK:
+
+    apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk
+
+The certificate fingerprint (SHA-256) of the release key is:
+
+    5b0ebab8fd035c9dcdc76b2245f89cd8075c045c09d39c68a524f8bba6bb23cc
+
+## F-Droid: PDFium from source
+
+F-Droid does not accept prebuilt binaries downloaded during the build.
+`pdfrx` downloads PDFium from github.com/bblanchon/pdfium-binaries, so the
+F-Droid build must build it instead. `tool/pdfium/build_pdfium.sh` does that
+(run from the repository root, once per CPU: arm, arm64, x64). It is taken from
+the Saber app (MIT, see `tool/pdfium/LICENSE-pdfium-binaries.txt`).
+
+Do not run it in a normal working tree: it overwrites the PDFium files in
+`.dart_tool/hooks_runner/` that your local builds use. Run it in a fresh clone
+or a Debian container.
+
+It has not been run yet. Before submitting to F-Droid, build once in a clean
+Debian container and check that the APK contains no downloaded PDFium.
+
+On every `pdfrx` update check that `pdfium_dart` still skips its download
+when the library file exists, and that the Chromium release in the script
+matches the one in `pdfium_dart/hook/build.dart`.
+
+F-Droid signs its own builds, so the F-Droid and the GitHub APK have
+different signatures. Users cannot update from one to the other without
+uninstalling first. Say so in the README.
