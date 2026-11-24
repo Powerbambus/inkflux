@@ -70,3 +70,13 @@ libraries in `THIRD_PARTY_LICENSES.md`.
 F-Droid signs its own builds, so the F-Droid and the GitHub APK have
 different signatures. Users cannot update from one to the other without
 uninstalling first. Say so in the README.
+
+## Linux icons
+
+The PNG icons of the Linux package (`app/linux/packaging/icons/`) and the
+scalable `dev.heinestudios.inkflux.svg` next to them are made from
+`app/assets/icon/icon-rounded.svg` by `tool/make_linux_icons.sh` (needs
+`rsvg-convert`). Run it after you change that file and commit the result. On
+Wayland the taskbar takes the icon from the `.desktop` file and the icon theme,
+not from the window, so a package that is only unpacked shows a generic icon
+until the entry and the icons are installed.
