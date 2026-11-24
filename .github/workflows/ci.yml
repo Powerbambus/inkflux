@@ -44,6 +44,14 @@ jobs:
         run: dart test
         working-directory: packages/inkflux_storage
 
+      - name: Test inkflux_sync
+        run: dart test
+        working-directory: packages/inkflux_sync
+
+      - name: Test inkflux_webdav
+        run: dart test
+        working-directory: packages/inkflux_webdav
+
       - name: Test app
         run: flutter test
         working-directory: app
