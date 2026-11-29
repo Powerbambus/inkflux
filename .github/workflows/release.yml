@@ -76,6 +76,10 @@ jobs:
           cp -r app/build/linux/x64/release/bundle stage/inkflux
           cp LICENSE THIRD_PARTY_LICENSES.md README.md stage/inkflux/
           cp app/assets/licenses/pdfium.txt stage/inkflux/PDFIUM_LICENSES.txt
+          # Menu entry, icons and metainfo, and the script that installs them.
+          cp -r app/linux/packaging stage/inkflux/packaging
+          mv stage/inkflux/packaging/install.sh stage/inkflux/install.sh
+          chmod 755 stage/inkflux/install.sh
           tar -C stage -czf "dist/inkflux-${GITHUB_REF_NAME}-linux-x64.tar.gz" inkflux
 
       - name: Create draft release
