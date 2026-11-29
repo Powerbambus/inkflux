@@ -25,6 +25,28 @@ and no telemetry.
 
 Android and Linux. Windows is planned.
 
+## Install on Linux
+
+Download `inkflux-vX.Y.Z-linux-x64.tar.gz` from the
+[releases page](https://github.com/Powerbambus/inkflux/releases), then:
+
+```bash
+tar xzf inkflux-vX.Y.Z-linux-x64.tar.gz
+cd inkflux
+./install.sh
+```
+
+This installs InkFlux for your user under `~/.local` (no root rights needed)
+and adds it to your application menu. It needs GTK 3 and libsecret at run time
+(Debian and Ubuntu: `libgtk-3-0 libsecret-1-0`; Fedora: `gtk3 libsecret`).
+
+To update, unpack the new archive and run `./install.sh` again. Your notes and
+settings are not touched. Restart InkFlux afterwards if it was running.
+
+To remove InkFlux, run `./install.sh --uninstall` from the unpacked folder.
+Your notes and settings stay where they are. Set `PREFIX=/usr/local` (with
+`sudo`) for both commands if you want a system-wide installation.
+
 ## Privacy
 
 InkFlux collects nothing and sends nothing anywhere except to the Nextcloud
