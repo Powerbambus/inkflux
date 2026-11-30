@@ -172,8 +172,9 @@ These deliberately live elsewhere.
 6. **Zoom limits.** The reference of `gestures.zoom_min` (fit width) and
    `gestures.zoom_max` (natural size) is taken from the current viewport; the
    ranges are a first guess.
-7. **Repository link.** About shows the placeholder URL
-   `https://example.invalid/inkflux/source` until the real address is decided.
+7. **Repository link.** About shows the repository address
+   `https://github.com/Powerbambus/inkflux` (`sourceCodeUrl` in
+   `app/lib/ui/about_screen.dart`).
 8. **Default pattern of new notes.** The new-note dialog used to start with dotted paper. With the default `followsTheme` it now starts with blank paper that follows the theme. Choose `dotted` to get the old start.
 9. **Finger switch.** `input.only_pen_draws` decides at every open; the toolbar switch is no longer remembered between notes (its value in `tools.json` is ignored). Say if the switch should win instead.
 10. **Hidden settings.** `input.smoothing` and `export.format` stay in the
