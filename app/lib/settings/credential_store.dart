@@ -4,8 +4,8 @@
 /// Where the Nextcloud app password is kept: the platform keystore, never
 /// `settings.json` and never a note file.
 ///
-/// This is only the interface. The implementation is written by the
-/// maintainer (see docs/settings.md, section "Stubs").
+/// This is the interface. The app uses `SecureCredentialStore`
+/// (`app/lib/nextcloud/secure_credential_store.dart`).
 abstract class CredentialStore {
   /// The saved app password, or null if there is none.
   Future<String?> readAppPassword();
@@ -17,25 +17,25 @@ abstract class CredentialStore {
   Future<void> deleteAppPassword();
 }
 
-/// Placeholder until the real store exists. Every method throws.
+/// Stand-in for tests that do not need a keystore. Every method throws.
 class StubCredentialStore implements CredentialStore {
   const StubCredentialStore();
 
   @override
   Future<String?> readAppPassword() {
-    // TODO(user): read the app password from secure storage.
+    // Stand-in for tests; the app uses the real implementation.
     throw UnimplementedError('CredentialStore.readAppPassword');
   }
 
   @override
   Future<void> writeAppPassword(String password) {
-    // TODO(user): write the app password to secure storage.
+    // Stand-in for tests; the app uses the real implementation.
     throw UnimplementedError('CredentialStore.writeAppPassword');
   }
 
   @override
   Future<void> deleteAppPassword() {
-    // TODO(user): delete the app password from secure storage.
+    // Stand-in for tests; the app uses the real implementation.
     throw UnimplementedError('CredentialStore.deleteAppPassword');
   }
 }

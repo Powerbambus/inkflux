@@ -83,7 +83,7 @@ class PlatformFileExchange implements FileExchange {
     }
   }
 
-  static const _channel = MethodChannel('dev.heinestudios.inkflux/exchange');
+  static const _channel = MethodChannel('de.heine_studios.inkflux/exchange');
   final _incoming = StreamController<IncomingNote>.broadcast();
 
   @override

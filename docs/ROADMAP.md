@@ -6,31 +6,37 @@ F-Droid and GitHub; app stores may follow. Platforms: Android, Linux, Windows.
 Sync is Nextcloud only for now, with more backends planned. The S Pen is the
 test stylus, but other styluses must work. No AI features for now.
 
-Status is from a read of the code on 2026-11-01. Nothing here is verified on a
-device unless said so.
+Status is from a read of the code on 2026-11-01, updated on 2026-11-30 for
+section 0. Nothing here is verified on a device unless said so.
 
 ## 0. Before the first public beta (v0.1)
 
-Must be done; each item blocks the release.
+Must be done; each item blocks the release. Windows is not part of v0.1.
 
 1. **Release signing.** `app/android/app/build.gradle.kts` signs release builds
    with the debug key. Add a signing config read from `key.properties` (not in
    the repo) and document it. F-Droid signs its own builds, GitHub APKs need
-   yours.
+   yours. **Done** (`docs/releasing.md`; the release workflow signs with the
+   release key and refuses a debug-signed APK).
 2. **F-Droid build check.** F-Droid builds from source and rejects prebuilt
    binaries fetched at build time. `pdfrx` downloads PDFium binaries during the
    build (see `THIRD_PARTY_LICENSES.md`). Find out early whether this passes
    their policy; if not, PDF support needs another route (a build recipe that
    compiles PDFium, or a different package). Also pin the Flutter version.
+   **Partly done:** PDFium builds from source for arm64 and the APK uses it
+   (`docs/releasing.md`). The Flutter version is pinned. The F-Droid recipe
+   and the merge request are open.
 3. **Source URL.** `app/lib/ui/about_screen.dart` still points to
-   `example.invalid`. AGPL needs a reachable source.
+   `example.invalid`. AGPL needs a reachable source. **Done.**
 4. **README.** What it is, features, build, test, licence, link to the spec.
+   **Done** for Linux; the Android install notes and screenshots are open.
 5. **Metadata.** `metainfo.xml` (Linux), fastlane-style `metadata/` (F-Droid:
    title, short and long description in English and German, screenshots,
    changelog), privacy statement ("no telemetry, no accounts, password in the
-   keystore").
+   keystore"). **Done** except the screenshots.
 6. **Release CI.** On a tag: signed APK, Linux bundle (tar or AppImage or
    Flatpak), later the Windows build. `ci.yml` only checks and tests.
+   **Done** for the APK and the Linux tar.gz with `install.sh`.
 7. **Dead settings.** Done: the smoothing slider and the export format choice
    are hidden until the features exist (model keys stay).
 8. **Data-safety tests on a device.** Kill during a save, full disk, sync

@@ -14,5 +14,5 @@ command -v rsvg-convert >/dev/null || { echo "rsvg-convert is missing" >&2; exit
 for size in 16 24 32 48 64 128 256 512; do
   rsvg-convert -w "$size" -h "$size" "$src" -o "$out/$size.png"
 done
-cp "$src" "$out/dev.heinestudios.inkflux.svg"
+cp "$src" "$out/de.heine_studios.inkflux.svg"
 echo "Icons written to $out"

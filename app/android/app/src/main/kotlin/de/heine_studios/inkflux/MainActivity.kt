@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Lukas Heine (Heine Studios) and InkFlux contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
-package dev.heinestudios.inkflux
+package de.heine_studios.inkflux
 
 import android.app.Activity
 import android.content.Intent
@@ -181,7 +181,7 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
-        private const val CHANNEL = "dev.heinestudios.inkflux/exchange"
+        private const val CHANNEL = "de.heine_studios.inkflux/exchange"
         private const val PICK_REQUEST = 7421
     }
 }

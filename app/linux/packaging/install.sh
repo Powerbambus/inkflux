@@ -12,7 +12,7 @@
 # Set PREFIX to install somewhere else, for example PREFIX=/usr/local with sudo.
 set -euo pipefail
 
-app_id=dev.heinestudios.inkflux
+app_id=de.heine_studios.inkflux
 prefix=${PREFIX:-$HOME/.local}
 src=$(cd "$(dirname "$0")" && pwd)
 

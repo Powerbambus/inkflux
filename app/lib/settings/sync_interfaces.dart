@@ -98,7 +98,7 @@ class StubConnectionTester implements ConnectionTester {
     NextcloudSettings settings,
     String appPassword,
   ) {
-    // TODO(user): contact the server and report the result.
+    // Stand-in for tests; the app uses the real implementation.
     throw UnimplementedError('ConnectionTester.test');
   }
 }
@@ -108,7 +108,7 @@ class StubRemoteFolders implements RemoteFolders {
 
   @override
   Future<List<String>> folders(String parent) {
-    // TODO(user): list the folders of the server.
+    // Stand-in for tests; the app uses the real implementation.
     throw UnimplementedError('RemoteFolders.folders');
   }
 }
@@ -118,7 +118,7 @@ class StubCacheManager implements CacheManager {
 
   @override
   Future<void> clear() {
-    // TODO(user): delete the cached server notes.
+    // Stand-in for tests; the app uses the real implementation.
     throw UnimplementedError('CacheManager.clear');
   }
 }
@@ -128,7 +128,7 @@ class StubStorageModeSwitcher implements StorageModeSwitcher {
 
   @override
   Future<void> switchTo(StorageMode target) {
-    // TODO(user): change the mode, open the other storage, handle the cache.
+    // Stand-in for tests; the app uses the real implementation.
     throw UnimplementedError('StorageModeSwitcher.switchTo');
   }
 }
@@ -141,7 +141,7 @@ class StubConflictResolver implements ConflictResolver {
     SyncConflict conflict,
     ConflictBehavior behavior,
   ) {
-    // TODO(user): decide by [behavior]; keepBoth must never lose data.
+    // Stand-in for tests; the app uses the real implementation.
     throw UnimplementedError('ConflictResolver.resolve');
   }
 }

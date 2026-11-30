@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 Lukas Heine (Heine Studios) and InkFlux contributor
 SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <component type="desktop-application">
-  <id>dev.heinestudios.inkflux</id>
+  <id>de.heine_studios.inkflux</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>AGPL-3.0-or-later</project_license>
   <name>InkFlux</name>
@@ -13,10 +13,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <p>InkFlux is a handwritten-notes app for students and professionals who want to own their data. Write and draw with a stylus, annotate PDFs, and keep several notes open in tabs.</p>
     <p>Notes are plain .onf files (Open Note Format) in a folder you choose. Nextcloud sync is optional. There is no account and no telemetry.</p>
   </description>
-  <launchable type="desktop-id">dev.heinestudios.inkflux.desktop</launchable>
+  <launchable type="desktop-id">de.heine_studios.inkflux.desktop</launchable>
   <url type="homepage">https://github.com/Powerbambus/inkflux</url>
   <url type="bugtracker">https://github.com/Powerbambus/inkflux/issues</url>
-  <developer id="dev.heinestudios">
+  <developer id="de.heine_studios">
     <name>Heine Studios</name>
   </developer>
   <content_rating type="oars-1.1"/>
