@@ -25,6 +25,26 @@ and no telemetry.
 
 Android and Linux. Windows is planned.
 
+## Install on Android
+
+Download `inkflux-vX.Y.Z-android.apk` from the
+[releases page](https://github.com/Powerbambus/inkflux/releases) and open it on
+your device. The first time, Android asks you to allow installing apps from
+your browser or file manager.
+
+The APK is signed with the InkFlux release key. You can check it with
+`apksigner verify --print-certs inkflux-vX.Y.Z-android.apk`; the SHA-256
+fingerprint of the certificate is
+`5b0ebab8fd035c9dcdc76b2245f89cd8075c045c09d39c68a524f8bba6bb23cc`.
+
+To update, install the newer APK over the old one. Your notes are not touched.
+
+Your notes live in the app's private folder. Uninstalling InkFlux deletes them,
+so turn on Nextcloud sync or export your notes first. This matters if you ever
+switch between this APK and a build from another source (for example F-Droid,
+once InkFlux is available there): the builds are signed with different keys, so
+Android does not allow updating from one to the other without uninstalling.
+
 ## Install on Linux
 
 Download `inkflux-vX.Y.Z-linux-x64.tar.gz` from the
